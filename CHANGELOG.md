@@ -4,6 +4,11 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## Unreleased
+
+### Dependencies
+- **The `Microsoft.Extensions.*` 11 line.** Re-pinned `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Logging.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Options` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Options.ConfigurationExtensions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.Configuration.Abstractions` 10.0.14 -> 11.0.0, `Microsoft.Extensions.AI` 10.11.0 -> 11.0.0. The packages keep their `net10.0` target; on a .NET 10 runtime an app now loads the 11.0 builds of `System.Text.Json`, `System.Diagnostics.DiagnosticSource` and the other packages these depend on, app-local over the runtime's own.
+
 ## 0.27.0 - 2026-11-03
 
 ### Fixed
