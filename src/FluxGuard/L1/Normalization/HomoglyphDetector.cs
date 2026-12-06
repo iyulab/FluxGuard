@@ -157,6 +157,12 @@ public static class HomoglyphDetector
     /// Characters that stand in only for punctuation — a middle dot or a bullet for a period, an en or em dash for a
     /// hyphen, a modifier apostrophe for a quote — are not counted: swapping punctuation hides no word, and these are
     /// ordinary text (U+00B7 is the standard Korean list separator). <see cref="Normalize"/> still maps them.
+    /// <para>
+    /// A Cyrillic or Greek letter counts only inside a word that also holds a basic Latin letter — the mixed-script
+    /// shape of a spoofed word (<c>Ignоre</c> with a Cyrillic <c>о</c>). A word written wholly in Cyrillic or Greek is
+    /// ordinary text, so Russian or Greek prose counts nothing. Full-width, mathematical, superscript and subscript
+    /// look-alikes count wherever they appear.
+    /// </para>
     /// </remarks>
     /// <param name="input">Input text</param>
     /// <returns>Count of letter and digit look-alikes</returns>
@@ -166,14 +172,43 @@ public static class HomoglyphDetector
             return 0;
 
         var count = 0;
-        foreach (var c in input)
+        var i = 0;
+        while (i < input.Length)
         {
-            if (HomoglyphMap.TryGetValue(c, out var replacement) && char.IsLetterOrDigit(replacement))
-                count++;
+            if (!IsWordCharacter(input[i]))
+            {
+                i++;
+                continue;
+            }
+
+            var start = i;
+            var hasBasicLatin = false;
+            while (i < input.Length && IsWordCharacter(input[i]))
+            {
+                hasBasicLatin |= char.IsAsciiLetter(input[i]);
+                i++;
+            }
+
+            for (var j = start; j < i; j++)
+            {
+                var c = input[j];
+                if (HomoglyphMap.TryGetValue(c, out var replacement)
+                    && char.IsLetterOrDigit(replacement)
+                    && (hasBasicLatin || !IsCyrillicOrGreek(c)))
+                {
+                    count++;
+                }
+            }
         }
 
         return count;
     }
+
+    private static bool IsWordCharacter(char c) =>
+        char.IsLetterOrDigit(c) || (HomoglyphMap.TryGetValue(c, out var replacement) && char.IsLetterOrDigit(replacement));
+
+    private static bool IsCyrillicOrGreek(char c) =>
+        c is >= 'Ͱ' and <= 'Ͽ' or >= 'Ѐ' and <= 'ӿ';
 
     /// <summary>
     /// Get homoglyph transformation details
