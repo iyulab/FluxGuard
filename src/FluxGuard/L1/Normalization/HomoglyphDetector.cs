@@ -150,10 +150,16 @@ public static class HomoglyphDetector
     }
 
     /// <summary>
-    /// Count homoglyphs
+    /// Counts the characters that stand in for a letter or a digit (a Cyrillic <c>а</c> for <c>a</c>, a full-width
+    /// <c>ｏ</c> for <c>o</c>, a superscript <c>²</c> for <c>2</c>).
     /// </summary>
+    /// <remarks>
+    /// Characters that stand in only for punctuation — a middle dot or a bullet for a period, an en or em dash for a
+    /// hyphen, a modifier apostrophe for a quote — are not counted: swapping punctuation hides no word, and these are
+    /// ordinary text (U+00B7 is the standard Korean list separator). <see cref="Normalize"/> still maps them.
+    /// </remarks>
     /// <param name="input">Input text</param>
-    /// <returns>Count of homoglyphs</returns>
+    /// <returns>Count of letter and digit look-alikes</returns>
     public static int CountHomoglyphs(string input)
     {
         if (string.IsNullOrEmpty(input))
@@ -162,7 +168,7 @@ public static class HomoglyphDetector
         var count = 0;
         foreach (var c in input)
         {
-            if (HomoglyphMap.ContainsKey(c))
+            if (HomoglyphMap.TryGetValue(c, out var replacement) && char.IsLetterOrDigit(replacement))
                 count++;
         }
 

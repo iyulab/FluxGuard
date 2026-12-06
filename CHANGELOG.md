@@ -4,6 +4,11 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking** (observed judgment) - **Text that uses punctuation look-alikes as punctuation is no longer blocked as a homoglyph flood.** `L1EncodingBypassGuard` counted every character of its look-alike table toward the homoglyph threshold (10), including ones that stand in only for punctuation: the middle dot `·` (U+00B7, the standard Korean list separator), the bullet `•`, the dot operator `⋅`, en and em dashes, modifier quotes and the fraction slash. Ten middle dots in one input - three retrieved policy paragraphs - blocked the request. `HomoglyphDetector.CountHomoglyphs` now counts only characters that stand in for a letter or a digit (Cyrillic, Greek, full-width, mathematical, superscript and subscript look-alikes), so swapped letters inside words are blocked as before; `Normalize` still maps every look-alike. **Migration**: none in code; inputs that were blocked only for their punctuation now pass.
+
 ## 0.28.0 - 2026-12-01
 
 ### Dependencies
