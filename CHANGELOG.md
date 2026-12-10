@@ -4,6 +4,11 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## Unreleased
+
+### Dependencies
+- Re-pinned third-party packages: `Microsoft.Extensions.AI` 11.0.0 -> 11.1.0, `Microsoft.Extensions.Configuration.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options.ConfigurationExtensions` 11.0.0 -> 11.0.1.
+
 ## 0.29.0 - 2026-12-07
 
 ### Fixed
