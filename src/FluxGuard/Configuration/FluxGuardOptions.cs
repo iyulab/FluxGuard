@@ -7,6 +7,9 @@ namespace FluxGuard.Configuration;
 /// </summary>
 public sealed class FluxGuardOptions
 {
+    /// <summary>Per-source policies set with <see cref="FluxGuardBuilder.ForSource"/>; code-only, not bound from configuration.</summary>
+    internal Dictionary<GuardInputSource, SourcePolicy> SourcePolicies { get; } = [];
+
     /// <summary>
     /// Configuration section name
     /// </summary>

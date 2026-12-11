@@ -159,6 +159,33 @@ public sealed class FluxGuardBuilder
     }
 
     /// <summary>
+    /// Relaxes the input guards for text from one <paramref name="source"/> (<see cref="GuardContext.Source"/>): skip a guard,
+    /// or ignore a pattern. Without a policy every source is judged as <see cref="GuardInputSource.Unspecified"/> is — which
+    /// text to trust is the application's decision, not the guards'.
+    /// </summary>
+    /// <param name="source">The source to relax. <see cref="GuardInputSource.Unspecified"/> cannot be relaxed.</param>
+    /// <param name="configure">Adds to the policy for that source (calls for the same source add up).</param>
+    /// <returns>Builder instance</returns>
+    /// <remarks><see cref="Build"/> throws <see cref="InvalidOperationException"/> when a policy names a guard the pipeline does
+    /// not have, or (with only built-in input guards) a pattern none of them matches: a misspelled name would relax nothing.</remarks>
+    /// <exception cref="ArgumentException"><paramref name="source"/> is <see cref="GuardInputSource.Unspecified"/> or not defined.</exception>
+    public FluxGuardBuilder ForSource(GuardInputSource source, Action<SourcePolicy> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        if (source == GuardInputSource.Unspecified || !Enum.IsDefined(source))
+            throw new ArgumentException("A policy needs a stated source; Unspecified input is always judged by every guard.", nameof(source));
+
+        if (!_options.SourcePolicies.TryGetValue(source, out var policy))
+        {
+            policy = new SourcePolicy();
+            _options.SourcePolicies[source] = policy;
+        }
+
+        configure(policy);
+        return this;
+    }
+
+    /// <summary>
     /// Set logger factory
     /// </summary>
     /// <param name="loggerFactory">Logger factory</param>
@@ -234,14 +261,43 @@ public sealed class FluxGuardBuilder
 
         var preset = _requestedPreset
             ?? (_inputGuards.Count == 0 && _outputGuards.Count == 0 ? _options.Preset : (GuardPreset?)null);
+        IPatternRegistry? registry = null;
         if (preset is { } requested)
         {
-            var registry = _patternRegistry ?? new PatternRegistry();
+            registry = _patternRegistry ?? new PatternRegistry();
             inputGuards.AddRange(PresetGuards.InputGuards(requested, registry, _options));
             outputGuards.AddRange(PresetGuards.OutputGuards(requested, registry, _options));
         }
 
+        ValidateSourcePolicies(inputGuards, registry ?? _patternRegistry);
+
         return new FluxGuardCore(_options, inputGuards, outputGuards, _remoteGuards, _hooks, _loggerFactory, _stats, _partExtractor);
+    }
+
+    /// <summary>
+    /// A <see cref="SourcePolicy"/> that names a guard or a pattern this pipeline does not have would relax nothing, silently.
+    /// Guard names are checked against the input and remote guards; pattern names against the pattern registry when every
+    /// input guard is a built-in one (a custom guard may honour names of its own patterns).
+    /// </summary>
+    private void ValidateSourcePolicies(IReadOnlyList<IInputGuard> inputGuards, IPatternRegistry? registry)
+    {
+        if (_options.SourcePolicies.Count == 0)
+            return;
+
+        var guardNames = inputGuards.Select(g => g.Name).Concat(_remoteGuards.Select(g => g.Name)).ToHashSet(StringComparer.Ordinal);
+        var builtInOnly = inputGuards.All(g => g.GetType().Assembly == typeof(FluxGuardBuilder).Assembly);
+        var patternNames = builtInOnly && registry is not null
+            ? registry.GetAllPatterns().Values.SelectMany(list => list).SelectMany(p => new[] { p.Name, p.Id }).ToHashSet(StringComparer.Ordinal)
+            : null;
+
+        foreach (var (source, policy) in _options.SourcePolicies)
+        {
+            if (policy.SkippedGuards.FirstOrDefault(name => !guardNames.Contains(name)) is { } unknownGuard)
+                throw new InvalidOperationException($"The {source} policy skips guard '{unknownGuard}', which this pipeline does not have.");
+
+            if (patternNames is not null && policy.IgnoredPatterns.FirstOrDefault(name => !patternNames.Contains(name)) is { } unknownPattern)
+                throw new InvalidOperationException($"The {source} policy ignores pattern '{unknownPattern}', which no guard of this pipeline matches.");
+        }
     }
 
     /// <summary>Asks for a preset's guards; they are created in <see cref="Build"/> from the final options.</summary>

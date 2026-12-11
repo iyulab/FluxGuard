@@ -44,7 +44,7 @@ public sealed class L1JailbreakGuard : IInputGuard
             ? context.OriginalInput
             : context.NormalizedInput;
 
-        var match = _engine.FirstMatch(input, JailbreakPatterns.Category);
+        var match = _engine.FirstMatch(input, JailbreakPatterns.Category, context.SuppressedPatterns);
 
         if (match is null)
         {

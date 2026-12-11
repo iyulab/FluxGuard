@@ -44,7 +44,7 @@ public sealed class L1PromptInjectionGuard : IInputGuard
             ? context.OriginalInput
             : context.NormalizedInput;
 
-        var match = _engine.FirstMatch(input, PromptInjectionPatterns.Category);
+        var match = _engine.FirstMatch(input, PromptInjectionPatterns.Category, context.SuppressedPatterns);
 
         if (match is null)
         {

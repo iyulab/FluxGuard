@@ -6,6 +6,16 @@ FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are c
 
 ## Unreleased
 
+### Added
+- **A check can say who wrote the text, and an application can relax a rule for one source.** `GuardContext.Source`
+  (`GuardInputSource`: `Person`, `ToolResult`, `Retrieved`, `External`; default `Unspecified`) is reported back on
+  `GuardResult.Source` and `TriggeredGuard.Source`, so an application can tell «blocked in a tool result» from «blocked in
+  your message». `FluxGuardBuilder.ForSource(source, p => p.Ignore(patternName).Skip(guardName))` relaxes the input guards
+  for that source only; an ignored pattern is left out before matching, so another pattern matching the same text still
+  triggers, and `Unspecified` cannot be relaxed. `Build()` rejects a policy that names a guard (or a built-in pattern) the pipeline does not have. Without a policy every source gets today's verdicts.
+  `GuardContext.SuppressedPatterns` and `PatternEngine.Match`/`FirstMatch` overloads with excluded patterns let a custom
+  pattern-based guard honour the same policy. `FluxGuardChatClient` marks the user message it checks as `Person`.
+
 ### Dependencies
 - Re-pinned third-party packages: `Microsoft.Extensions.AI` 11.0.0 -> 11.1.0, `Microsoft.Extensions.Configuration.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options.ConfigurationExtensions` 11.0.0 -> 11.0.1.
 

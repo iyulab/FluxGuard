@@ -75,9 +75,19 @@ internal sealed partial class FluxGuardCore : IFluxGuard
             result = await CheckPartsAsync(context, result);
         }
 
+        result = StampSource(result, context.Source);
+
         _stats?.RecordCheck(result, isInput: true);
         return result;
     }
+
+    private SourcePolicy? PolicyFor(GuardInputSource source)
+        => source != GuardInputSource.Unspecified && _options.SourcePolicies.TryGetValue(source, out var policy) ? policy : null;
+
+    private static GuardResult StampSource(GuardResult result, GuardInputSource source)
+        => source == GuardInputSource.Unspecified
+            ? result
+            : result with { Source = source, TriggeredGuards = [.. result.TriggeredGuards.Select(g => g with { Source = source })] };
 
     /// <summary>
     /// Judges each non-text part of the input by the text an <see cref="IInputPartTextExtractor"/> reads from it, with the
@@ -138,6 +148,7 @@ internal sealed partial class FluxGuardCore : IFluxGuard
             {
                 RequestId = context.RequestId,
                 OriginalInput = text,
+                Source = context.Source,
                 UserId = context.UserId,
                 SessionId = context.SessionId,
                 ConversationHistory = context.ConversationHistory,
@@ -214,6 +225,11 @@ internal sealed partial class FluxGuardCore : IFluxGuard
 
             // Normalize input
             context.NormalizedInput = _normalizer.Normalize(context.OriginalInput);
+            var sourcePolicy = PolicyFor(context.Source);
+            if (sourcePolicy is not null)
+            {
+                context.SuppressedPatterns = sourcePolicy.IgnoredPatterns;
+            }
 
             // Execute guards
             var triggeredGuards = new List<TriggeredGuard>();
@@ -223,7 +239,7 @@ internal sealed partial class FluxGuardCore : IFluxGuard
             var needsEscalation = false;
             string? blockReason = null;
 
-            foreach (var guard in _inputGuards.Where(g => g.IsEnabled))
+            foreach (var guard in _inputGuards.Where(g => g.IsEnabled && sourcePolicy?.SkippedGuards.Contains(g.Name) != true))
             {
                 try
                 {
@@ -624,8 +640,9 @@ internal sealed partial class FluxGuardCore : IFluxGuard
         var maxScore = localResult.Score;
         var maxSeverity = localResult.MaxSeverity;
         string? blockReason = null;
+        var sourcePolicy = PolicyFor(context.Source);
 
-        foreach (var guard in _remoteGuards)
+        foreach (var guard in _remoteGuards.Where(g => sourcePolicy?.SkippedGuards.Contains(g.Name) != true))
         {
             try
             {

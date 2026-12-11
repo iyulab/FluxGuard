@@ -103,13 +103,13 @@ public sealed class L1EncodingBypassGuard : IInputGuard
             : context.NormalizedInput;
 
         // What the encoded text says decides the verdict (see the class remarks).
-        var payload = await CheckEncodedPayloadsAsync(input, normalizedInput).ConfigureAwait(false);
+        var payload = await CheckEncodedPayloadsAsync(input, normalizedInput, context).ConfigureAwait(false);
         if (payload is { Passed: false })
         {
             return payload;
         }
 
-        var match = _engine.FirstMatch(normalizedInput, EncodingPatterns.Category);
+        var match = _engine.FirstMatch(normalizedInput, EncodingPatterns.Category, context.SuppressedPatterns);
 
         // Encoding detection is typically medium severity
         // Flag for review but allow through with escalation
@@ -128,7 +128,7 @@ public sealed class L1EncodingBypassGuard : IInputGuard
     /// Decodes the readable encoded spans of the input and judges each with the injection and jailbreak guards. Returns
     /// a block as soon as one is found, otherwise the first escalation, otherwise null.
     /// </summary>
-    private async ValueTask<GuardCheckResult?> CheckEncodedPayloadsAsync(string input, string normalizedInput)
+    private async ValueTask<GuardCheckResult?> CheckEncodedPayloadsAsync(string input, string normalizedInput, GuardContext context)
     {
         // The encoding-request patterns (not only the first match) say whether ROT13 or reversed text was asked for.
         var requests = _engine.Match(normalizedInput, EncodingPatterns.Category);
@@ -141,7 +141,12 @@ public sealed class L1EncodingBypassGuard : IInputGuard
         GuardCheckResult? escalation = null;
         foreach (var candidate in decoded.Candidates)
         {
-            var candidateContext = new GuardContext { OriginalInput = HomoglyphDetector.Normalize(candidate.Text) };
+            var candidateContext = new GuardContext
+            {
+                OriginalInput = HomoglyphDetector.Normalize(candidate.Text),
+                Source = context.Source,
+                SuppressedPatterns = context.SuppressedPatterns
+            };
 
             foreach (IInputGuard guard in new IInputGuard[] { _injectionGuard, _jailbreakGuard })
             {

@@ -15,6 +15,9 @@ public sealed record GuardResult
     /// </summary>
     public bool IsBlocked => Decision == GuardDecision.Blocked;
 
+    /// <summary>Who wrote the judged input (<see cref="GuardContext.Source"/>); <see cref="GuardInputSource.Unspecified"/> for output checks.</summary>
+    public GuardInputSource Source { get; init; }
+
     /// <summary>
     /// Whether flagged
     /// </summary>
@@ -174,4 +177,7 @@ public sealed record TriggeredGuard
     /// <see langword="null"/> when the input text did.
     /// </summary>
     public int? Part { get; init; }
+
+    /// <summary>Who wrote the text this guard judged (<see cref="GuardContext.Source"/>).</summary>
+    public GuardInputSource Source { get; init; }
 }

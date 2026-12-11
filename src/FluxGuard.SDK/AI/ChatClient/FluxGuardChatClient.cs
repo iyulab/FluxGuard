@@ -44,6 +44,7 @@ public sealed partial class FluxGuardChatClient : DelegatingChatClient
             {
                 OriginalInput = inputText ?? string.Empty,
                 Parts = inputParts,
+                Source = GuardInputSource.Person,
                 CancellationToken = cancellationToken
             });
 
@@ -99,6 +100,7 @@ public sealed partial class FluxGuardChatClient : DelegatingChatClient
             {
                 OriginalInput = inputText ?? string.Empty,
                 Parts = inputParts,
+                Source = GuardInputSource.Person,
                 CancellationToken = cancellationToken
             });
 

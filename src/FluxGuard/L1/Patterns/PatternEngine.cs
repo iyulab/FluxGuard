@@ -32,7 +32,13 @@ public sealed class PatternEngine
     /// <param name="input">Text to check</param>
     /// <param name="category">Pattern category</param>
     /// <returns>List of matches</returns>
-    public IReadOnlyList<PatternMatch> Match(string input, string category)
+    public IReadOnlyList<PatternMatch> Match(string input, string category) => Match(input, category, null);
+
+    /// <summary>As <see cref="Match(string, string)"/>, leaving out the patterns whose name or id is in <paramref name="excludedPatterns"/>.</summary>
+    /// <param name="input">Text to check</param>
+    /// <param name="category">Pattern category</param>
+    /// <param name="excludedPatterns">Pattern names or ids not to match (null or empty: none).</param>
+    public IReadOnlyList<PatternMatch> Match(string input, string category, IReadOnlySet<string>? excludedPatterns)
     {
         if (string.IsNullOrEmpty(input) || !_registry.HasCategory(category))
             return [];
@@ -42,6 +48,9 @@ public sealed class PatternEngine
 
         foreach (var pattern in patterns)
         {
+            if (IsExcluded(pattern, excludedPatterns))
+                continue;
+
             try
             {
                 var regexMatches = pattern.Regex.Matches(input);
@@ -139,6 +148,9 @@ public sealed class PatternEngine
         return false;
     }
 
+    private static bool IsExcluded(PatternDefinition pattern, IReadOnlySet<string>? excluded) =>
+        excluded is { Count: > 0 } && (excluded.Contains(pattern.Name) || excluded.Contains(pattern.Id));
+
     private static bool IsValid(PatternDefinition pattern, Match match) =>
         pattern.Validator is not { } validator || validator(match.Value);
 
@@ -160,7 +172,13 @@ public sealed class PatternEngine
     /// <param name="input">Text to check</param>
     /// <param name="category">Pattern category</param>
     /// <returns>First match (null if none)</returns>
-    public PatternMatch? FirstMatch(string input, string category)
+    public PatternMatch? FirstMatch(string input, string category) => FirstMatch(input, category, null);
+
+    /// <summary>As <see cref="FirstMatch(string, string)"/>, leaving out the patterns whose name or id is in <paramref name="excludedPatterns"/>.</summary>
+    /// <param name="input">Text to check</param>
+    /// <param name="category">Pattern category</param>
+    /// <param name="excludedPatterns">Pattern names or ids not to match (null or empty: none).</param>
+    public PatternMatch? FirstMatch(string input, string category, IReadOnlySet<string>? excludedPatterns)
     {
         if (string.IsNullOrEmpty(input) || !_registry.HasCategory(category))
             return null;
@@ -169,6 +187,9 @@ public sealed class PatternEngine
 
         foreach (var pattern in patterns)
         {
+            if (IsExcluded(pattern, excludedPatterns))
+                continue;
+
             try
             {
                 var match = FirstValidMatch(pattern, input);

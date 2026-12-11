@@ -39,6 +39,20 @@ public sealed class GuardContext
     public string? SessionId { get; init; }
 
     /// <summary>
+    /// Who wrote <see cref="OriginalInput"/> (default <see cref="GuardInputSource.Unspecified"/>, judged by everything).
+    /// Reported back on the result; changes a verdict only through a <see cref="FluxGuardBuilder.ForSource"/> policy.
+    /// </summary>
+    public GuardInputSource Source { get; init; }
+
+    /// <summary>
+    /// Pattern names (or ids) not to match for this check: the <see cref="SourcePolicy.Ignore"/> entries for
+    /// <see cref="Source"/>, set by the pipeline before the guards run. A custom pattern-based guard honours it the same way.
+    /// </summary>
+    public IReadOnlySet<string> SuppressedPatterns { get; internal set; } = EmptyPatterns;
+
+    private static readonly IReadOnlySet<string> EmptyPatterns = new HashSet<string>();
+
+    /// <summary>
     /// Conversation context (previous messages)
     /// </summary>
     public IReadOnlyList<string> ConversationHistory { get; init; } = [];

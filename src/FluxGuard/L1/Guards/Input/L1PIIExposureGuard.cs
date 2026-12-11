@@ -94,7 +94,7 @@ public sealed class L1PIIExposureGuard : IInputGuard
 
         foreach (var category in categories)
         {
-            allMatches.AddRange(_engine.Match(input, category));
+            allMatches.AddRange(_engine.Match(input, category, context.SuppressedPatterns));
         }
 
         var (blocking, reported) = _policy.Decide(allMatches);
