@@ -49,6 +49,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
           dotnet-quality: 'preview'
+          global-json-file: global.json
 
       - name: Restore dependencies
         run: dotnet restore FluxGuard.slnx
@@ -121,6 +122,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
           dotnet-quality: 'preview'
+          global-json-file: global.json
 
       - name: Extract version from Directory.Build.props
         if: steps.changed.outputs.changed == 'true'
