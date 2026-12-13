@@ -36,6 +36,7 @@
   <!-- Shared verbatim with the other Korean PII detector's tests (the two copies must stay identical). -->
   <ItemGroup>
     <None Update="**\pipa-unique-identifiers.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="**\credential-samples.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
