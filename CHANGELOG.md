@@ -16,6 +16,20 @@ FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are c
   `GuardContext.SuppressedPatterns` and `PatternEngine.Match`/`FirstMatch` overloads with excluded patterns let a custom
   pattern-based guard honour the same policy. `FluxGuardChatClient` marks the user message it checks as `Person`.
 
+### Changed
+- **Breaking** (observed judgment) - **Secrets in more of their everyday forms are blocked.** Three new Critical patterns:
+  `AuthorizationHeader` (`Authorization:`/`Proxy-Authorization:` with a Bearer, Basic, Token, Digest or Negotiate
+  credential), `URLCredential` (`scheme://user:password@`, and a lone token before `@` on http and https) and
+  `URLSecretParameter` (`?access_token=`, `api_key=`, `client_secret=`, `password=` and similar). `APIKey` also knows
+  `client_secret`, `secret_access_key`, `access_key_id` and `refresh_token` (12 characters or more), takes `/`, `+` and
+  `=` in a key, and reads a quoted JSON key (`"api_key": "…"`); `Password` reads a quoted JSON key too
+  (`{"password":"…"}`). Input that carried such a secret used to pass; it is now blocked by default. To keep a pattern
+  from blocking, name it in `InputGuardOptions.PIIExposureActions` (for example `PIIAction.Flag`).
+- **The streaming guard finds the same secrets as the input guard.** `L1StreamingPIIGuard` used its own, older API key
+  pattern and found no passwords, private keys, JWTs or header and URL credentials; it now uses the input guard's secret
+  patterns and reports them as `api_key`, `password`, `private_key`, `jwt`, `authorization_header`, `url_credential` or
+  `url_secret_parameter`.
+
 ### Dependencies
 - Re-pinned third-party packages: `Microsoft.Extensions.AI` 11.0.0 -> 11.1.0, `Microsoft.Extensions.Configuration.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.DependencyInjection.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Logging.Abstractions` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options` 11.0.0 -> 11.0.1, `Microsoft.Extensions.Options.ConfigurationExtensions` 11.0.0 -> 11.0.1.
 

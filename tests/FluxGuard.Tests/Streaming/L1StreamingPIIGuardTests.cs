@@ -98,6 +98,22 @@ public class L1StreamingPIIGuardTests
         result.Pattern.Should().Be("phone");
     }
 
+    [Theory]
+    [InlineData("api_key=sk_test_1234567890abcdefghij", "api_key")]
+    [InlineData("Authorization: Bearer fake.jwt.payload-not-a-real-token", "authorization_header")]
+    [InlineData("{\"username\":\"kim\",\"password\":\"Hunter2-xx\"}", "password")]
+    [InlineData("redis://:r3d1s-fake@cache01:6379/0", "url_credential")]
+    public async Task ValidateChunkAsync_WithASecret_SuppressesIt_AsTheInputGuardWould(string text, string pattern)
+    {
+        var context = new GuardContext { OriginalInput = "test" };
+
+        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+
+        result.Passed.Should().BeFalse();
+        result.ShouldSuppress.Should().BeTrue();
+        result.Pattern.Should().Be(pattern);
+    }
+
     [Fact]
     public async Task ValidateChunkAsync_WithSSN_SuppressesPII()
     {

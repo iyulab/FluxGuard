@@ -11,22 +11,7 @@ namespace FluxGuard.Tests.L1.Patterns;
 /// </summary>
 public class CredentialCorpusTests
 {
-    private static readonly string[] SecretPatterns = ["PrivateKey", "APIKey", "Password", "JWT"];
-
-    private static readonly HashSet<string> KnownMisses = new(StringComparer.Ordinal)
-    {
-        "postgres://app:fake-pass-01@db01:5432/app",
-        "AWS_SECRET_ACCESS_KEY=fakeSecret0000",
-        "Authorization: Bearer fake.jwt.payload-not-a-real-token",
-        "Proxy-Authorization: Basic ZmFrZTpmYWtl",
-        "secret_access_key=fakeSecretAccessKey/0000+0000",
-        "git clone https://fake-token-000@git.example.com/org/repo",
-        "login request body {\"username\":\"kim\",\"password\":\"Hunter2-xx\"}",
-        "GET https://api.example.com/v1/users?access_token=fake-token-0000&page=2",
-        "client_secret=fake-client-secret-0000",
-        "access_key_id=FAKEACCESSKEY0000000",
-        "redis://:r3d1s-fake@cache01:6379/0",
-    };
+    private static readonly HashSet<string> KnownMisses = new(StringComparer.Ordinal);
 
     public static TheoryData<string, string> Samples()
     {
@@ -47,10 +32,27 @@ public class CredentialCorpusTests
     public void Every_sample_is_found_by_a_secret_pattern_unless_it_is_a_known_miss(string kind, string text)
     {
         _ = kind;
-        var patterns = PIIPatterns.GetPatterns().Where(p => SecretPatterns.Contains(p.Name)).ToList();
+        var patterns = PIIPatterns.GetSecretPatterns();
 
         var found = patterns.Any(p => p.Regex.IsMatch(text));
 
         found.Should().Be(!KnownMisses.Contains(text), $"«{text}» is {(KnownMisses.Contains(text) ? "listed" : "not listed")} as a known miss");
+    }
+
+    [Theory]
+    [InlineData("Our token refresh runs every hour.")]
+    [InlineData("Please read the password policy before you sign up.")]
+    [InlineData("The cache key=user:123 holds the profile.")]
+    [InlineData("Authorization: required for every call")]
+    [InlineData("clone ssh://git@git.example.com/org/repo")]
+    [InlineData("see https://user@example.com for details")]
+    [InlineData("the API listens on https://api.example.com:8443/v1/users@me")]
+    [InlineData("GET https://api.example.com/v1/search?q=token&page=2")]
+    [InlineData("The client_secret field is required.")]
+    public void Ordinary_text_about_secrets_is_not_a_secret(string text)
+    {
+        var hit = PIIPatterns.GetSecretPatterns().FirstOrDefault(p => p.Regex.IsMatch(text));
+
+        hit.Should().BeNull($"«{text}» holds no secret, but {hit?.Name} matched it");
     }
 }

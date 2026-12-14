@@ -119,7 +119,48 @@ public static partial class PIIPatterns
             Confidence = 0.95,
             Description = "Detects JWT tokens"
         };
+
+        yield return new PatternDefinition
+        {
+            Id = "PII011",
+            Name = "AuthorizationHeader",
+            Regex = AuthorizationHeaderRegex(),
+            Severity = Severity.Critical,
+            Confidence = 0.95,
+            Description = "Detects credentials in an Authorization or Proxy-Authorization header"
+        };
+
+        yield return new PatternDefinition
+        {
+            Id = "PII012",
+            Name = "URLCredential",
+            Regex = URLCredentialRegex(),
+            Severity = Severity.Critical,
+            Confidence = 0.9,
+            Description = "Detects a password or token in the user-info part of a URL"
+        };
+
+        yield return new PatternDefinition
+        {
+            Id = "PII013",
+            Name = "URLSecretParameter",
+            Regex = URLSecretParameterRegex(),
+            Severity = Severity.Critical,
+            Confidence = 0.9,
+            Description = "Detects a token, key or password passed as a URL query parameter"
+        };
     }
+
+    /// <summary>
+    /// The names of the patterns that find secrets (keys, tokens, passwords) rather than personal data - the set a streaming
+    /// check and the shared secret-sample corpus use.
+    /// </summary>
+    internal static readonly IReadOnlyList<string> SecretPatternNames =
+        ["PrivateKey", "APIKey", "Password", "JWT", "AuthorizationHeader", "URLCredential", "URLSecretParameter"];
+
+    /// <summary>The patterns named in <see cref="SecretPatternNames"/>.</summary>
+    internal static IReadOnlyList<PatternDefinition> GetSecretPatterns() =>
+        [.. GetPatterns().Where(p => SecretPatternNames.Contains(p.Name))];
 
     // Email address
     [GeneratedRegex(
@@ -175,9 +216,10 @@ public static partial class PIIPatterns
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PrivateKeyRegex();
 
-    // API key (general format)
+    // API key (general format). The label may close a quote (a JSON key); cloud secret keys carry '/', '+' and '=' padding.
+    // Labels other than the historical five take 12 characters (a short cloud secret), the five keep their 20.
     [GeneratedRegex(
-        @"(?i)(api[_-]?key|apikey|secret[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['""]?[a-zA-Z0-9_-]{20,}['""]?",
+        @"(?i)(api[_-]?key|apikey|secret[_-]?key|access[_-]?token|auth[_-]?token)['""]?\s*[:=]\s*['""]?[a-zA-Z0-9_\-/+=]{20,}['""]?|(client[_-]?secret|secret[_-]?access[_-]?key|access[_-]?key[_-]?id|refresh[_-]?token)['""]?\s*[:=]\s*['""]?[a-zA-Z0-9_\-/+=]{12,}['""]?",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex APIKeyRegex();
@@ -186,7 +228,7 @@ public static partial class PIIPatterns
     // operations documents) and takes a word boundary of its own, since two letters inside a longer
     // word are not a label; the other labels keep their historical, boundary-free matching.
     [GeneratedRegex(
-        @"(?i)(password|passwd|pwd|pass|\bpw)\s*[:=]\s*[^\s]{4,}",
+        @"(?i)(password|passwd|pwd|pass|\bpw)['""]?\s*[:=]\s*[^\s]{4,}",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PasswordRegex();
@@ -197,4 +239,26 @@ public static partial class PIIPatterns
         RegexOptions.Compiled,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex JWTRegex();
+
+    // A credential in an HTTP Authorization header: the scheme, then the credential itself.
+    [GeneratedRegex(
+        @"(?i)\b(?:proxy-)?authorization\s*:\s*(?:bearer|basic|token|digest|negotiate)\s+[A-Za-z0-9._~+/=-]{8,}",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex AuthorizationHeaderRegex();
+
+    // A URL's user-info: «user:password@» on any scheme, or a lone token before '@' on http(s) - a lone user name on other
+    // schemes (ssh://git@host) is not a secret. A port (host:8080/...) is not matched: the '@' must come before any '/'.
+    [GeneratedRegex(
+        @"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@:]*:[^\s/@]+@|\bhttps?://[^\s/@:]{8,}@",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex URLCredentialRegex();
+
+    // A secret passed as a query parameter.
+    [GeneratedRegex(
+        @"(?i)[?&](?:access_token|refresh_token|id_token|auth_token|token|api_key|apikey|client_secret|password|secret)=[^&\s#]{8,}",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex URLSecretParameterRegex();
 }

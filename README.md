@@ -237,7 +237,8 @@ are set before or after the preset is chosen.
 ### PII actions
 
 The PII guards decide from each pattern's severity: in input, Critical PII (credit cards, private keys, API keys,
-passwords, national ID numbers) blocks and everything else flags; in output, High and Critical PII blocks. A flagged
+passwords, credentials in an `Authorization` header, in a URL's user part or in a token query parameter, national ID
+numbers) blocks and everything else flags; in output, High and Critical PII blocks. A flagged
 check is `GuardDecision.Flagged` with the matches in `TriggeredGuards` — it is never blocked by score. Name a pattern to
 choose for it:
 

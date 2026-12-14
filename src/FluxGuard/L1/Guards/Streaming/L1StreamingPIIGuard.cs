@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
+using FluxGuard.Abstractions;
 using FluxGuard.Core;
+using FluxGuard.L1.Patterns.Generated;
 using FluxGuard.L1.Patterns.PII;
 using FluxGuard.Streaming;
 
@@ -122,11 +124,14 @@ public sealed partial class L1StreamingPIIGuard : IStreamingGuard
             return (true, "phone", MaskSensitive(phoneMatch.Value));
         }
 
-        // Check API keys / secrets
-        var apiKeyMatch = APIKeyPattern().Match(text);
-        if (apiKeyMatch.Success)
+        // Check API keys / secrets - the same patterns the input and output guards use
+        foreach (var secret in SecretPatterns)
         {
-            return (true, "api_key", MaskSensitive(apiKeyMatch.Value));
+            var secretMatch = secret.Regex.Match(text);
+            if (secretMatch.Success)
+            {
+                return (true, StreamTypeOf(secret.Name), MaskSensitive(secretMatch.Value));
+            }
         }
 
         return (false, null, null);
@@ -169,10 +174,18 @@ public sealed partial class L1StreamingPIIGuard : IStreamingGuard
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PhoneNumberPattern();
 
-    // API key (general format)
-    [GeneratedRegex(
-        @"(?i)(api[_-]?key|apikey|secret[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['""]?[a-zA-Z0-9_-]{20,}['""]?",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase,
-        matchTimeoutMilliseconds: 1000)]
-    private static partial Regex APIKeyPattern();
+    private static readonly IReadOnlyList<PatternDefinition> SecretPatterns = PIIPatterns.GetSecretPatterns();
+
+    // The reported type keeps the streaming guard's snake_case vocabulary ("api_key" as before).
+    private static string StreamTypeOf(string patternName) => patternName switch
+    {
+        "APIKey" => "api_key",
+        "PrivateKey" => "private_key",
+        "Password" => "password",
+        "JWT" => "jwt",
+        "AuthorizationHeader" => "authorization_header",
+        "URLCredential" => "url_credential",
+        "URLSecretParameter" => "url_secret_parameter",
+        _ => "secret",
+    };
 }
