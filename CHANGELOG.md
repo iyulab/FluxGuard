@@ -4,7 +4,7 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
-## Unreleased
+## 0.30.0 - 2026-12-15
 
 ### Added
 - **A check can say who wrote the text, and an application can relax a rule for one source.** `GuardContext.Source`
