@@ -4,7 +4,7 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
-## Unreleased
+## 0.31.0 - 2026-12-17
 
 ### Fixed
 - **Breaking** (observed judgment) - **Text about the format of a secret is no longer blocked as a secret.** `postgres://user:password@host/db`,
