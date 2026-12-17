@@ -93,6 +93,7 @@ public static partial class KoreanPIIPatterns
             Id = "PII_KO008",
             Name = "KoreanPassword",
             Regex = KoreanPasswordRegex(),
+            Validator = SecretPlaceholder.HoldsSecretAfterLabel,
             Severity = Severity.Critical,
             // Below the English Password pattern (0.85): a Korean label is followed by a Korean
             // sentence at least as often as by a secret, and the value shape is the only other signal.
@@ -108,7 +109,7 @@ public static partial class KoreanPIIPatterns
     // with no spaces - a Korean phrase after the label ("비밀번호: 관리자에게 문의") is an instruction, not
     // a secret. Forms without a separator ("비번 abcd1234") are left alone: too many false positives.
     [GeneratedRegex(
-        @"(비밀번호|패스워드|비번|암호(?!화))\s*[:=]\s*[\x21-\x7E]{4,}",
+        @"(비밀번호|패스워드|비번|암호(?!화))\s*[:=]\s*(?:""[\x20\x21\x23-\x7E]{4,256}""|'[\x20-\x26\x28-\x7E]{4,256}'|[\x21-\x7E]{4,})",
         RegexOptions.Compiled,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex KoreanPasswordRegex();

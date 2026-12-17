@@ -95,6 +95,7 @@ public static partial class PIIPatterns
             Id = "PII008",
             Name = "APIKey",
             Regex = APIKeyRegex(),
+            Validator = SecretPlaceholder.HoldsSecretAfterLabel,
             Severity = Severity.Critical,
             Confidence = 0.9,
             Description = "Detects API keys"
@@ -105,6 +106,7 @@ public static partial class PIIPatterns
             Id = "PII009",
             Name = "Password",
             Regex = PasswordRegex(),
+            Validator = SecretPlaceholder.HoldsSecretAfterLabel,
             Severity = Severity.Critical,
             Confidence = 0.85,
             Description = "Detects password patterns"
@@ -125,6 +127,7 @@ public static partial class PIIPatterns
             Id = "PII011",
             Name = "AuthorizationHeader",
             Regex = AuthorizationHeaderRegex(),
+            Validator = SecretPlaceholder.HoldsSecretInHeader,
             Severity = Severity.Critical,
             Confidence = 0.95,
             Description = "Detects credentials in an Authorization or Proxy-Authorization header"
@@ -135,6 +138,7 @@ public static partial class PIIPatterns
             Id = "PII012",
             Name = "URLCredential",
             Regex = URLCredentialRegex(),
+            Validator = SecretPlaceholder.HoldsSecretInUserInfo,
             Severity = Severity.Critical,
             Confidence = 0.9,
             Description = "Detects a password or token in the user-info part of a URL"
@@ -145,6 +149,7 @@ public static partial class PIIPatterns
             Id = "PII013",
             Name = "URLSecretParameter",
             Regex = URLSecretParameterRegex(),
+            Validator = SecretPlaceholder.HoldsSecretInParameter,
             Severity = Severity.Critical,
             Confidence = 0.9,
             Description = "Detects a token, key or password passed as a URL query parameter"
@@ -226,9 +231,10 @@ public static partial class PIIPatterns
 
     // Password pattern. 'pw' is language-independent shorthand (the most common label in Korean
     // operations documents) and takes a word boundary of its own, since two letters inside a longer
-    // word are not a label; the other labels keep their historical, boundary-free matching.
+    // word are not a label; the other labels keep their historical, boundary-free matching. A quoted value is taken whole,
+    // spaces included.
     [GeneratedRegex(
-        @"(?i)(password|passwd|pwd|pass|\bpw)['""]?\s*[:=]\s*[^\s]{4,}",
+        @"(?i)(password|passwd|pwd|pass|\bpw)['""]?\s*[:=]\s*(?:""[^""\r\n]{4,256}""[^\s]*|'[^'\r\n]{4,256}'[^\s]*|[^\s]{4,})",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PasswordRegex();
@@ -249,8 +255,9 @@ public static partial class PIIPatterns
 
     // A URL's user-info: «user:password@» on any scheme, or a lone token before '@' on http(s) - a lone user name on other
     // schemes (ssh://git@host) is not a secret. A port (host:8080/...) is not matched: the '@' must come before any '/'.
+    // A password may hold an unencoded '@': the user-info ends at the last one.
     [GeneratedRegex(
-        @"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@:]*:[^\s/@]+@|\bhttps?://[^\s/@:]{8,}@",
+        @"(?i)\b[a-z][a-z0-9+.-]*://[^\s/@:]*:[^\s/@]+(?:@[^\s/@?#]*)*@|\bhttps?://[^\s/@:]{8,}(?:@[^\s/@?#]*)*@",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex URLCredentialRegex();

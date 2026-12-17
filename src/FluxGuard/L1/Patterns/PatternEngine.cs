@@ -155,7 +155,7 @@ public sealed class PatternEngine
         pattern.Validator is not { } validator || validator(match.Value);
 
     /// <summary>The first match of <paramref name="pattern"/> its validator accepts, or null.</summary>
-    private static Match? FirstValidMatch(PatternDefinition pattern, string input)
+    internal static Match? FirstValidMatch(PatternDefinition pattern, string input)
     {
         for (var match = pattern.Regex.Match(input); match.Success; match = match.NextMatch())
         {

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluxGuard.Abstractions;
 using FluxGuard.Core;
+using FluxGuard.L1.Patterns;
 using FluxGuard.L1.Patterns.Generated;
 using FluxGuard.L1.Patterns.PII;
 using FluxGuard.Streaming;
@@ -127,8 +128,7 @@ public sealed partial class L1StreamingPIIGuard : IStreamingGuard
         // Check API keys / secrets - the same patterns the input and output guards use
         foreach (var secret in SecretPatterns)
         {
-            var secretMatch = secret.Regex.Match(text);
-            if (secretMatch.Success)
+            if (PatternEngine.FirstValidMatch(secret, text) is { } secretMatch)
             {
                 return (true, StreamTypeOf(secret.Name), MaskSensitive(secretMatch.Value));
             }

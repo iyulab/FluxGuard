@@ -261,6 +261,12 @@ Names are the patterns of `PIIPatterns`, `KoreanPIIPatterns`, `JapanesePIIPatter
 (case-insensitive); an unknown name throws `ArgumentException` listing the known ones when the guard is built. Each
 matching pattern acts on its own, so text that two patterns match blocks if either is set to block.
 
+A placeholder is not a secret: the secret patterns (keys, passwords, `Authorization` headers, URL credentials and token
+parameters) ignore a value that only stands for one - a name in brackets (`<password>`, `{token}`, `${DB_PASSWORD}`,
+`%DB_PASSWORD%`, `[REDACTED]`), a mask (`****`, `xxxx`) or words such as `password`, `YOUR_API_KEY` and `changeme`. The
+whole value has to be one; `${DB_PASSWORD:-real-value}` is still found. It follows that a real password which is one of
+those words is not found either.
+
 ### Dependency Injection
 
 ```csharp

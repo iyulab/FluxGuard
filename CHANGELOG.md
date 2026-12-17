@@ -4,6 +4,17 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## Unreleased
+
+### Fixed
+- **Breaking** (observed judgment) - **Text about the format of a secret is no longer blocked as a secret.** `postgres://user:password@host/db`,
+  `mongodb://${USER}:${PASSWORD}@host`, `redis://:****@host`, `?api_key=YOUR_API_KEY` and `{"password": "<password>"}` matched
+  the Critical secret patterns, so a question about where a secret goes was refused; 0.30.0 made this common by adding the
+  URL and JSON forms. Every secret pattern, the Korean password pattern and the streaming guard now leave out a value that is only a placeholder: a name in brackets or a variable reference, a
+  mask, or words that name a secret. A value with any real part is found as before, also when it follows a placeholder in
+  the same text. **Migration**: none in code; a password that is itself such a word (`password`, `changeme`, `guest`) now
+  passes, where `password=changeme` was blocked before.
+
 ## 0.30.0 - 2026-12-15
 
 ### Added

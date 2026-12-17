@@ -1,3 +1,4 @@
+using FluxGuard.L1.Patterns;
 using FluxGuard.L1.Patterns.Generated;
 using AwesomeAssertions;
 using Xunit;
@@ -34,7 +35,7 @@ public class CredentialCorpusTests
         _ = kind;
         var patterns = PIIPatterns.GetSecretPatterns();
 
-        var found = patterns.Any(p => p.Regex.IsMatch(text));
+        var found = patterns.Any(p => PatternEngine.FirstValidMatch(p, text) is not null);
 
         found.Should().Be(!KnownMisses.Contains(text), $"«{text}» is {(KnownMisses.Contains(text) ? "listed" : "not listed")} as a known miss");
     }
@@ -51,7 +52,7 @@ public class CredentialCorpusTests
     [InlineData("The client_secret field is required.")]
     public void Ordinary_text_about_secrets_is_not_a_secret(string text)
     {
-        var hit = PIIPatterns.GetSecretPatterns().FirstOrDefault(p => p.Regex.IsMatch(text));
+        var hit = PIIPatterns.GetSecretPatterns().FirstOrDefault(p => PatternEngine.FirstValidMatch(p, text) is not null);
 
         hit.Should().BeNull($"«{text}» holds no secret, but {hit?.Name} matched it");
     }
