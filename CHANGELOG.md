@@ -4,7 +4,7 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
-## [Unreleased]
+## 0.32.0 - 2026-12-18
 
 ### Fixed
 - **Breaking** (observed judgment) - **Structured data under a key that ends in a password label is no longer blocked as a password.**
