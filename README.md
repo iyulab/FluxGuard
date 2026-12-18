@@ -267,6 +267,14 @@ parameters) ignore a value that only stands for one - a name in brackets (`<pass
 whole value has to be one; `${DB_PASSWORD:-real-value}` is still found. It follows that a real password which is one of
 those words is not found either.
 
+A password label is judged with its value. After a quoted key (`"password":`, `'pass':`) only a quoted string is a
+password, so structured data under a key that ends in a label (`"CHECK_PASS":{...}`, `"pass":142`,
+`"password":null`) is not blocked; a numeric password written as a JSON number is therefore not found. `pass` at the
+end of an English word (`bypass`, `compass`, `surpass`, `trespass`, `overpass`, `underpass`) is not a label, while
+`DB_PASS=...` and `dbpass=...` are. `true` and `false` are not secrets (`pass: true`); an unquoted number after a
+label still is one, so a line of test output such as `pass: 1423` is blocked - relax `Password` for the source that
+carries such text (`ForSource`).
+
 ### Dependency Injection
 
 ```csharp

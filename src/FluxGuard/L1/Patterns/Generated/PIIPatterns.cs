@@ -231,10 +231,12 @@ public static partial class PIIPatterns
 
     // Password pattern. 'pw' is language-independent shorthand (the most common label in Korean
     // operations documents) and takes a word boundary of its own, since two letters inside a longer
-    // word are not a label; the other labels keep their historical, boundary-free matching. A quoted value is taken whole,
-    // spaces included.
+    // word are not a label; the other labels keep their historical, boundary-free matching (DB_PASS, dbpass), except that
+    // 'pass' at the end of an English word (bypass, compass, surpass, trespass, overpass, underpass) is not a label.
+    // A quoted value is taken whole, spaces included. After a quoted key («"password":», «'pass':») only a quoted string
+    // is a password: an object, an array, a number, a boolean or null is data under a key that happens to end in a label.
     [GeneratedRegex(
-        @"(?i)(password|passwd|pwd|pass|\bpw)['""]?\s*[:=]\s*(?:""[^""\r\n]{4,256}""[^\s]*|'[^'\r\n]{4,256}'[^\s]*|[^\s]{4,})",
+        @"(?i)(password|passwd|pwd|(?<!by|com|sur|tres|over|under)pass|\bpw)(?:['""]\s*[:=]\s*(?:""[^""\r\n]{4,256}""[^\s]*|'[^'\r\n]{4,256}'[^\s]*)|\s*[:=]\s*(?:""[^""\r\n]{4,256}""[^\s]*|'[^'\r\n]{4,256}'[^\s]*|[^\s]{4,}))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PasswordRegex();

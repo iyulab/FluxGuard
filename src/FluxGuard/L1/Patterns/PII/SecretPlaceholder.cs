@@ -35,12 +35,26 @@ internal static partial class SecretPlaceholder
                 return true;
 
             var next = SecretLabel().Match(match, end);
+            while (next.Success && IsKeyOfStructuredData(match, next))
+                next = next.NextMatch();
             if (!next.Success)
                 return false;
             start = next.Index + next.Length;
         }
 
         return true;
+    }
+
+    // «"max_tokens":4096», «"CHECK_PASS":{…}»: after a quoted key only a quoted string can be a secret.
+    private static bool IsKeyOfStructuredData(string match, Match label)
+    {
+        if (!label.Value.AsSpan().ContainsAny('"', '\''))
+            return false;
+
+        var value = label.Index + label.Length;
+        while (value < match.Length && char.IsWhiteSpace(match[value]))
+            value++;
+        return value < match.Length && match[value] is not ('"' or '\'');
     }
 
     /// <summary>The credential of an <c>Authorization</c> header: what follows the scheme.</summary>
@@ -126,7 +140,7 @@ internal static partial class SecretPlaceholder
     private static partial Regex VariableName();
 
     // Only words that name a secret or ask for one: password, YOUR_API_KEY, your-token-here, changeme, $password.
-    [GeneratedRegex(Start + @"[$:@]?(?:(?:your|my|here|insert|enter|paste|replace|change|me|this|with|api|app|access|refresh|auth|bearer|jwt|client|service|account|private|secret|token|key|id|password|passwd|passphrase|pass|pwd|pw|user|name|login|database|db|credentials?|example|sample|placeholder|dummy|default|redacted|masked|hidden|removed|omitted|null|none|undefined|empty|string|value|guest)[_\-. ]?)+" + End,
+    [GeneratedRegex(Start + @"[$:@]?(?:(?:your|my|here|insert|enter|paste|replace|change|me|this|with|api|app|access|refresh|auth|bearer|jwt|client|service|account|private|secret|token|key|id|password|passwd|passphrase|pass|pwd|pw|user|name|login|database|db|credentials?|example|sample|placeholder|dummy|default|redacted|masked|hidden|removed|omitted|null|none|undefined|empty|true|false|string|value|guest)[_\-. ]?)+" + End,
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Words();
 

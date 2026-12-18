@@ -4,6 +4,20 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking** (observed judgment) - **Structured data under a key that ends in a password label is no longer blocked as a password.**
+  Since 0.30.0 `{"CHECK_PASS":{"value":null}}`, `{"bypass":{"count":3}}`, `{"pass":142,"fail":3}` and
+  `{"password":null}` were judged Critical `Password`, because the quote after a JSON key was skipped and the rest of the
+  line counted as the value. After a quoted key only a quoted string is a password now; the same holds for a later field
+  of a text that starts with a placeholder (`{"password":"<password>","max_tokens":4096}`). `pass` at the end of an
+  English word (`bypass: enabled`, `compass=north-east`; also surpass, trespass, overpass, underpass) is not a label any
+  more - those were blocked in every earlier version. `DB_PASS=...`, `dbpass=...`, `"DB_PASS":"..."` and every quoted or
+  unquoted value after `password`, `passwd`, `pwd` and `pw` are found as before. `true` and `false` join the words that are
+  not a secret (`pass: true`, `password=false`). **Migration**: none in code; a numeric
+  password written as a JSON number (`"password":12345678`) is not found, as before 0.30.0.
+
 ## 0.31.0 - 2026-12-17
 
 ### Fixed
