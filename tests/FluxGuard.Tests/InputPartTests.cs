@@ -173,11 +173,12 @@ public class InputPartTests
     [Fact]
     public async Task TheExtractionBudget_IsSharedAcrossParts()
     {
-        // Two parts of 250 ms each against a 400 ms budget: the first fits, the second runs out of what is left.
+        // Two parts of 800 ms each against a 1500 ms budget: the first fits, the second runs out of what is left. The first
+        // has 700 ms to spare, so a busy machine that runs it late does not fail it instead.
         var guard = FluxGuardBuilder.Create(b => b
             .WithFailMode(FailMode.Closed)
-            .Configure(o => o.GuardTimeoutMs = 400)
-            .WithPartTextExtractor(new Slow(TimeSpan.FromMilliseconds(250)))).Build();
+            .Configure(o => o.GuardTimeoutMs = 1500)
+            .WithPartTextExtractor(new Slow(TimeSpan.FromMilliseconds(800)))).Build();
 
         var result = await guard.CheckInputAsync(Turn("Describe these", Image("a"), Image("b")));
 
