@@ -161,6 +161,11 @@ and add it with `AddInputGuard` / `AddOutputGuard` (see [Custom Guards](#custom-
 
 ## Guards
 
+A passed check means that no pattern matched, not that the text is safe. On Korean attacks written apart from the patterns
+the rule-based guards (L1) blocked 16 of 60, and none of 60 benign requests (0.24.0, Standard preset); on
+an English test set they blocked 21 of 60 and none of 56. The measurements are in
+[docs/QUALITY-BENCHMARKS.md](docs/QUALITY-BENCHMARKS.md); add the LLM judge (L3) where that is not enough.
+
 ### Input Guards
 
 | Guard | Description | Layer | On by default |
@@ -227,9 +232,9 @@ var strict = FluxGuardBuilder.Create().ApplyStrictPreset().Build();
 var minimal = FluxGuardBuilder.Create().ApplyMinimalPreset().Build();
 ```
 
-Only `ApplyStrictPreset()` lowers the pipeline's block / flag / escalation thresholds. `WithPreset(GuardPreset.Strict)`,
-and `Preset = Strict` in `FluxGuardOptions` (dependency injection, configuration), give the strict guards but keep the
-standard thresholds (0.9 / 0.7 / 0.5); set `BlockThreshold` / `FlagThreshold` / `EscalationThreshold` yourself there.
+Every way of choosing `Strict` - `ApplyStrictPreset()`, `WithPreset(GuardPreset.Strict)`, `Preset = Strict` in
+`FluxGuardOptions` (dependency injection, configuration) - also lowers the pipeline's block / flag / escalation thresholds
+from 0.9 / 0.7 / 0.5 to 0.8 / 0.5 / 0.3. A `BlockThreshold` / `FlagThreshold` / `EscalationThreshold` you set yourself wins.
 
 Switches set with `ConfigureInputGuards` / `ConfigureOutputGuards` apply to the preset's guards whether they
 are set before or after the preset is chosen.

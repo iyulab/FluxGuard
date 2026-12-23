@@ -4,6 +4,12 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## Unreleased
+
+### Documentation
+- **The README says what choosing `Strict` does to the thresholds.** Every way of choosing it lowers them to 0.8 / 0.5 / 0.3 since 0.18.0; the page said only `ApplyStrictPreset()` did. It
+  also shows how much the rule-based guards catch.
+
 ## 0.32.0 - 2026-12-18
 
 ### Fixed
