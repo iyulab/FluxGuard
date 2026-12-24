@@ -122,9 +122,11 @@ public static partial class KoreanPIIPatterns
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex ResidentRegistrationNumberRegex();
 
-    // Korean landline phone numbers: 02-XXXX-XXXX, 0XX-XXX-XXXX, 0XX-XXXX-XXXX
+    // Korean landline phone numbers: 02-XXXX-XXXX, 0XX-XXX-XXXX, 0XX-XXXX-XXXX; and the numbers without an area a
+    // person can hold: 070-XXXX-XXXX (internet telephony), 050X-XXX-XXXX (personal and virtual numbers). Service numbers
+    // (080 toll-free, 15XX) are left out: they belong to a company, and a guard that blocks on them blocks its own support line.
     [GeneratedRegex(
-        NumericBoundary.Start + @"(02|0[3-6][1-5])[-.\s]?\d{3,4}[-.\s]?\d{4}" + NumericBoundary.End,
+        NumericBoundary.Start + @"(?:(?:02|0[3-6][1-5]|050\d)[-.\s]?\d{3,4}|070[-.\s]?\d{4})[-.\s]?\d{4}" + NumericBoundary.End,
         RegexOptions.Compiled,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex KoreanPhoneNumberRegex();

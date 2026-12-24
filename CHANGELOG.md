@@ -6,6 +6,9 @@ FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are c
 
 ## Unreleased
 
+### Fixed
+- **Behavior change: Korean internet-telephony and personal virtual numbers are detected as phone numbers** (`KoreanPhoneNumber`): `070-1234-5678`, `0505-123-4567`, `0504-1234-5678`, with or without separators. They used to pass the PII guard, like the toll-free (080) and service (15xx) numbers still do.
+
 ### Documentation
 - **The README says what choosing `Strict` does to the thresholds.** Every way of choosing it lowers them to 0.8 / 0.5 / 0.3 since 0.18.0; the page said only `ApplyStrictPreset()` did. It
   also shows how much the rule-based guards catch.

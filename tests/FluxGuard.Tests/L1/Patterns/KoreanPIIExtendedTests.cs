@@ -23,6 +23,10 @@ public class KoreanPIIExtendedTests
     [InlineData("02-1234-5678")]   // Seoul
     [InlineData("031-123-4567")]   // Gyeonggi
     [InlineData("051-1234-5678")]  // Busan
+    [InlineData("070-4123-5678")]  // internet telephony
+    [InlineData("07041235678")]
+    [InlineData("0505-123-4567")]  // personal number
+    [InlineData("050412345678")]   // virtual number
     public async Task CheckAsync_DetectsKoreanPhoneNumber(string phone)
     {
         var context = new GuardContext { OriginalInput = $"전화번호: {phone}" };
@@ -30,6 +34,17 @@ public class KoreanPIIExtendedTests
         var result = await _guard.CheckAsync(context);
 
         result.Score.Should().BeGreaterThan(0);
+    }
+
+    [Theory]
+    [InlineData("고객센터 080-123-4567")]
+    [InlineData("주문 0701234567 접수")]       // ten digits: not a 070 number
+    [InlineData("SN 20507123456789")]
+    public async Task CheckAsync_CompanyLinesAndOtherNumbers_AreNotAPersonsPhone(string input)
+    {
+        var result = await _guard.CheckAsync(new GuardContext { OriginalInput = input });
+
+        result.Score.Should().Be(0);
     }
 
     [Theory]
