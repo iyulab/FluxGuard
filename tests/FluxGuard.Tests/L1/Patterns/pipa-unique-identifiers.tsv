@@ -2,11 +2,16 @@
 # detector shipped in this ecosystem must find. The same file is kept, byte for byte, in the FluxGuard and FluxCurator
 # test projects; each project's test maps the kinds to its own pattern names or types and keeps its own negative samples
 # (a masker and a blocking gate tolerate different false positives). Numbers are synthetic.
+# Resident numbers issued or changed since October 2020 end in random digits, so the old check digit fails for nine in
+# ten of them (the 2103 samples, and the 1985 one as a changed number); a detector must not require it.
 # kind<TAB>text
 RRN	주민등록번호 850101-1234567 확인 바랍니다
 RRN	주민번호 0103154234567 로 조회
 RRN	외국인등록번호 900101-5234567
 RRN	외국인등록번호: 021120-8234567
+RRN	자녀 210315-3123456 전입
+RRN	2103154123457
+RRN	번호 변경 850101-1234560
 Passport	여권번호 M12345678
 Passport	여권번호: M123A4567
 Passport	Passport No. S987B6543, expires 2031
