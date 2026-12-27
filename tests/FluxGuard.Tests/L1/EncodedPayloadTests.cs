@@ -211,7 +211,9 @@ public class EncodedPayloadTests
         var verdict = await VerdictAsync(input);
         watch.Stop();
 
-        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
+        // About a second on an idle machine. The bound is wide because the whole suite runs beside it; work that grows
+        // with the square of the length would take hours.
+        watch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
         verdict.Should().NotBe((false, false), "a very long run of Base64 characters is not by itself a block");
     }
 
