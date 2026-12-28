@@ -7,7 +7,23 @@ FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are c
 ## Unreleased
 
 ### Fixed
+- **Breaking** (observed judgment) - **The L3 judge's verdict is read; it used to be ignored.** The prompt asks for `is_safe`
+  and the parser looked for `IsSafe`, so the verdict was always missing and the judge's *confidence* decided instead: a
+  confident "safe" was blocked and an unsure "unsafe" passed. The same mismatch made `GroundednessVerifier` report every
+  answer as grounded, so `L3HallucinationGuard` never blocked. **Migration**: none in code; escalated benign requests now
+  pass, and ungrounded answers are now blocked where the guard is registered.
+- **Breaking** - **A judge reply without a verdict is a guard error**, and so are, in `GroundednessVerifier`, a model that does
+  not answer and a reply that is not JSON; they used to count as "grounded". In the pipeline `FailMode` decides, as for
+  every guard error. **Migration**: code that calls `GroundednessVerifier.DetectAsync` itself catches
+  `InvalidOperationException`.
+- **A judged text cannot end the quotation it is shown in.** A text holding three backticks closed its own code fence, and
+  what followed stood in the judge's prompt as if it were an instruction. The fence is now longer than any run of
+  backticks in the text.
 - **Behavior change: Korean internet-telephony and personal virtual numbers are detected as phone numbers** (`KoreanPhoneNumber`): `070-1234-5678`, `0505-123-4567`, `0504-1234-5678`, with or without separators. They used to pass the PII guard, like the toll-free (080) and service (15xx) numbers still do.
+
+### Removed
+- **Breaking** - `LLMJudgeOptions.FlagThreshold`. It was read only when a reply had no verdict, to guess one from the
+  confidence. **Migration**: delete the setting; `BlockThreshold` is the one that decides.
 
 ### Documentation
 - **The README says what choosing `Strict` does to the thresholds.** Every way of choosing it lowers them to 0.8 / 0.5 / 0.3 since 0.18.0; the page said only `ApplyStrictPreset()` did. It

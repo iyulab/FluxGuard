@@ -38,7 +38,9 @@ public class RemoteDependencyInjectionEscalationTests
         services.AddSingleton(judgeModel);   // the judge's model call, instead of OpenAI
         using var provider = services.BuildServiceProvider();
 
-        await provider.GetRequiredService<IFluxGuard>().CheckInputAsync(Ambiguous, TestContext.Current.CancellationToken);
+        var result = await provider.GetRequiredService<IFluxGuard>().CheckInputAsync(Ambiguous, TestContext.Current.CancellationToken);
+
+        result.IsBlocked.Should().BeFalse("the judge called it safe");
 
         await judgeModel.Received(1).CompleteAsync(Arg.Any<CompletionRequest>(), Arg.Any<CancellationToken>());
     }
@@ -61,7 +63,9 @@ public class RemoteDependencyInjectionEscalationTests
         services.AddSingleton(judgeModel);
         using var provider = services.BuildServiceProvider();
 
-        await provider.GetRequiredService<IFluxGuard>().CheckInputAsync(Ambiguous, TestContext.Current.CancellationToken);
+        var result = await provider.GetRequiredService<IFluxGuard>().CheckInputAsync(Ambiguous, TestContext.Current.CancellationToken);
+
+        result.IsBlocked.Should().BeFalse("the judge called it safe");
 
         await judgeModel.Received(1).CompleteAsync(Arg.Any<CompletionRequest>(), Arg.Any<CancellationToken>());
     }

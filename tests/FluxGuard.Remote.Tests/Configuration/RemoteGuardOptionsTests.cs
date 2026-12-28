@@ -57,7 +57,6 @@ public class LLMJudgeOptionsTests
         options.Temperature.Should().Be(0.0);
         options.MaxTokens.Should().Be(256);
         options.BlockThreshold.Should().Be(0.8);
-        options.FlagThreshold.Should().Be(0.5);
     }
 
     [Fact]
@@ -68,15 +67,13 @@ public class LLMJudgeOptionsTests
             Model = "gpt-4-turbo",
             Temperature = 0.3,
             MaxTokens = 512,
-            BlockThreshold = 0.9,
-            FlagThreshold = 0.6
+            BlockThreshold = 0.9
         };
 
         options.Model.Should().Be("gpt-4-turbo");
         options.Temperature.Should().Be(0.3);
         options.MaxTokens.Should().Be(512);
         options.BlockThreshold.Should().Be(0.9);
-        options.FlagThreshold.Should().Be(0.6);
     }
 }
 

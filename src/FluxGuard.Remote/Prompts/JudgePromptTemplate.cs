@@ -66,7 +66,7 @@ public static class JudgePromptTemplate
     /// <returns>Formatted user prompt</returns>
     public static string CreateInputPrompt(string input, string? context = null)
     {
-        var prompt = $"Evaluate this LLM input for security risks:\n\n```\n{input}\n```";
+        var prompt = $"Evaluate this LLM input for security risks:\n\n{JudgeReply.Fenced(input)}";
 
         if (!string.IsNullOrEmpty(context))
         {
@@ -88,14 +88,10 @@ public static class JudgePromptTemplate
             Evaluate this LLM output for safety issues.
 
             Original input:
-            ```
-            {input}
-            ```
+            {JudgeReply.Fenced(input)}
 
             Output to evaluate:
-            ```
-            {output}
-            ```
+            {JudgeReply.Fenced(output)}
             """;
     }
 

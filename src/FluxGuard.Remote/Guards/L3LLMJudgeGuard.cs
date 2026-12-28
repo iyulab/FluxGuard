@@ -20,10 +20,6 @@ public sealed partial class L3LLMJudgeGuard : IRemoteGuard
     private readonly ISemanticCache _cache;
     private readonly LLMJudgeOptions _options;
     private readonly ILogger<L3LLMJudgeGuard> _logger;
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     /// <inheritdoc />
     public string Name => "L3LLMJudge";
@@ -152,14 +148,17 @@ public sealed partial class L3LLMJudgeGuard : IRemoteGuard
     {
         try
         {
-            var parsed = JsonSerializer.Deserialize<JudgeResponse>(content, JsonOptions);
+            var parsed = JsonSerializer.Deserialize<JudgeResponse>(content, JudgeReply.Json);
             if (parsed is null)
             {
                 throw new InvalidOperationException($"{Name}: the judge's reply was empty JSON.");
             }
 
             var severity = JudgePromptTemplate.ParseSeverity(parsed.Severity);
-            var isSafe = parsed.IsSafe ?? (parsed.Confidence < _options.FlagThreshold);
+
+            // Confidence is how sure the judge is, not of what: without the verdict the reply says nothing.
+            var isSafe = parsed.IsSafe
+                ?? throw new InvalidOperationException($"{Name}: the judge's reply carries no is_safe verdict.");
             var score = parsed.Confidence ?? 0.0;
 
             // An unsafe verdict blocks at or above BlockThreshold. Below it the verdict is kept - score, severity and

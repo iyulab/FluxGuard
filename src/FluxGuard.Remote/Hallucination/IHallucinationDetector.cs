@@ -19,7 +19,7 @@ public interface IHallucinationDetector
     /// <param name="output">LLM output to analyze</param>
     /// <param name="groundingContext">Optional grounding context (documents, facts)</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Detection result</returns>
+    /// <returns>Detection result. A detector that could not reach a verdict throws instead of reporting "grounded".</returns>
     Task<HallucinationResult> DetectAsync(
         GuardContext context,
         string output,

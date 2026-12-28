@@ -351,8 +351,8 @@ and set `EscalationTimeoutMs` from the remote timeout.
   only when the check's `GuardContext.Metadata` carries the source text under `L3HallucinationGuard.GroundingContextKey`
   (call `CheckOutputAsync(GuardContext, output)`); without it the guard passes.
 
-A judge or detector that cannot answer is a guard error, so `FailMode` decides: passed under `Open`, blocked under
-`Closed`.
+A judge or detector that cannot answer, or whose reply carries no verdict (`is_safe`, `is_grounded`), is a guard error, so
+`FailMode` decides: passed under `Open`, blocked under `Closed`. `GroundednessVerifier` called on its own throws.
 
 ## MCP Guard (Optional)
 

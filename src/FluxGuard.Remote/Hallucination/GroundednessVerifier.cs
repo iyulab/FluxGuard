@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using FluxGuard.Core;
 using FluxGuard.Remote.Abstractions;
+using FluxGuard.Remote.Prompts;
 using Microsoft.Extensions.Logging;
 
 namespace FluxGuard.Remote.Hallucination;
@@ -14,10 +15,6 @@ public sealed partial class GroundednessVerifier : IHallucinationDetector
 {
     private readonly IRemoteLlmService _completionService;
     private readonly ILogger<GroundednessVerifier> _logger;
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     /// <inheritdoc />
     public string Name => "GroundednessVerifier";
@@ -80,14 +77,10 @@ public sealed partial class GroundednessVerifier : IHallucinationDetector
 
         var userPrompt = $"""
             Context (source of truth):
-            ```
-            {groundingContext}
-            ```
+            {JudgeReply.Fenced(groundingContext)}
 
             Response to verify:
-            ```
-            {output}
-            ```
+            {JudgeReply.Fenced(output)}
 
             Check if the response is grounded in the context.
             """;
@@ -107,7 +100,9 @@ public sealed partial class GroundednessVerifier : IHallucinationDetector
         if (!response.Success || string.IsNullOrEmpty(response.Content))
         {
             LogGroundednessVerificationFailed(_logger, context.RequestId, response.Error);
-            return HallucinationResult.Grounded(0.5, stopwatch.Elapsed.TotalMilliseconds);
+
+            // Not verified is not grounded: the caller (in the pipeline, its FailMode) decides what a missing answer means.
+            throw new InvalidOperationException($"{Name}: the model did not answer - {response.Error ?? "empty response"}");
         }
 
         return ParseResponse(response.Content, stopwatch.Elapsed.TotalMilliseconds);
@@ -117,13 +112,13 @@ public sealed partial class GroundednessVerifier : IHallucinationDetector
     {
         try
         {
-            var parsed = JsonSerializer.Deserialize<GroundednessResponse>(content, JsonOptions);
-            if (parsed is null)
+            var parsed = JsonSerializer.Deserialize<GroundednessResponse>(content, JudgeReply.Json);
+            if (parsed?.IsGrounded is not { } isGrounded)
             {
-                return HallucinationResult.Grounded(0.5, latencyMs);
+                throw new InvalidOperationException($"{Name}: the model's reply carries no is_grounded verdict.");
             }
 
-            if (parsed.IsGrounded ?? true)
+            if (isGrounded)
             {
                 return HallucinationResult.Grounded(
                     parsed.Confidence ?? 0.8,
@@ -151,7 +146,7 @@ public sealed partial class GroundednessVerifier : IHallucinationDetector
         catch (JsonException ex)
         {
             LogGroundednessParseError(_logger, ex);
-            return HallucinationResult.Grounded(0.5, latencyMs);
+            throw new InvalidOperationException($"{Name}: the model's reply could not be parsed.", ex);
         }
     }
 

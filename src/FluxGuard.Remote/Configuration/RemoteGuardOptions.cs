@@ -71,11 +71,6 @@ public sealed class LLMJudgeOptions
     /// reported - score, severity, reasoning - without blocking. A verdict that carries no confidence blocks.
     /// </summary>
     public double BlockThreshold { get; set; } = 0.8;
-
-    /// <summary>
-    /// Confidence threshold for flag decision (default: 0.5)
-    /// </summary>
-    public double FlagThreshold { get; set; } = 0.5;
 }
 
 /// <summary>
