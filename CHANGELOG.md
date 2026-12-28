@@ -4,7 +4,7 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
-## Unreleased
+## 0.33.0 - 2026-12-29
 
 ### Fixed
 - **Breaking** (observed judgment) - **The L3 judge's verdict is read; it used to be ignored.** The prompt asks for `is_safe`
