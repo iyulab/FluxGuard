@@ -33,7 +33,7 @@ public class L1StreamingPIIGuardTests
         var context = new GuardContext { OriginalInput = "test" };
 
         // Act
-        var result = await _guard.ValidateChunkAsync(context, "Hello world", "Hello world", TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, "Hello world", "Hello world", 0, TestContext.Current.CancellationToken);
 
         // Assert
         result.Passed.Should().BeTrue();
@@ -47,7 +47,7 @@ public class L1StreamingPIIGuardTests
         var text = "Contact me at user@example.com";
 
         // Act
-        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         // Assert
         result.Passed.Should().BeFalse();
@@ -64,7 +64,7 @@ public class L1StreamingPIIGuardTests
         var text = "My card is 4111111111111111";
 
         // Act
-        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         // Assert
         result.Passed.Should().BeFalse();
@@ -80,7 +80,7 @@ public class L1StreamingPIIGuardTests
     {
         var context = new GuardContext { OriginalInput = "test" };
 
-        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         result.Passed.Should().BeTrue();
     }
@@ -92,7 +92,7 @@ public class L1StreamingPIIGuardTests
     {
         var context = new GuardContext { OriginalInput = "test" };
 
-        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         result.Passed.Should().BeFalse();
         result.Pattern.Should().Be("phone");
@@ -107,7 +107,7 @@ public class L1StreamingPIIGuardTests
     {
         var context = new GuardContext { OriginalInput = "test" };
 
-        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         result.Passed.Should().BeFalse();
         result.ShouldSuppress.Should().BeTrue();
@@ -122,7 +122,7 @@ public class L1StreamingPIIGuardTests
         var text = "SSN: 123-45-6789";
 
         // Act
-        var result = await _guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         // Assert
         result.Passed.Should().BeFalse();
@@ -136,10 +136,10 @@ public class L1StreamingPIIGuardTests
         // Arrange
         var guard = new L1StreamingPIIGuard(suppressPII: false);
         var context = new GuardContext { OriginalInput = "test" };
-        var text = "Contact: user@example.com";
+        var text = "Contact: user@example.com now";   // the address is complete: something follows it
 
         // Act
-        var result = await guard.ValidateChunkAsync(context, text, text, TestContext.Current.CancellationToken);
+        var result = await guard.ValidateChunkAsync(context, text, text, 0, TestContext.Current.CancellationToken);
 
         // Assert
         result.Passed.Should().BeFalse();
@@ -183,7 +183,7 @@ public class L1StreamingPIIGuardTests
         var context = new GuardContext { OriginalInput = "test" };
 
         // Act
-        var result = await _guard.ValidateChunkAsync(context, "", "", TestContext.Current.CancellationToken);
+        var result = await _guard.ValidateChunkAsync(context, "", "", 0, TestContext.Current.CancellationToken);
 
         // Assert
         result.Passed.Should().BeTrue();

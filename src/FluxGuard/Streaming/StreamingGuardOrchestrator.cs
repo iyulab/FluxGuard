@@ -33,7 +33,10 @@ public sealed class StreamingGuardOrchestrator
     /// <returns>
     /// One result per validated chunk - forward its <see cref="StreamingChunkResult.OutputChunk"/> - and, when the
     /// stream ran to its end, a last result with <see cref="StreamingChunkResult.IsFinal"/> set that carries the verdict
-    /// on the whole output. The final result never carries text: every chunk was already forwarded by then.
+    /// on the whole output. The final result never carries text.
+    /// The output of a chunk is not that chunk: text whose end could still become a finding waits for the next chunk
+    /// (<see cref="TokenValidation.HoldFrom"/>), and what is still waiting when the stream ends comes in one more result
+    /// before the final one. How the model's text is cut into chunks does not change the text that comes out.
     /// Chunks shorter than <see cref="StreamingGuardOptions.MinChunkSize"/> are held and validated together.
     /// </returns>
     public async IAsyncEnumerable<StreamingChunkResult> ValidateStreamAsync(
@@ -44,6 +47,7 @@ public sealed class StreamingGuardOrchestrator
         var buffer = new ChunkBuffer(_options.MaxBufferSize);
         var pending = new System.Text.StringBuilder();
         var sawAnyChunk = false;
+        var output = new HeldOutput(_options.MaxBufferSize);
 
         await foreach (var chunk in chunks.WithCancellation(cancellationToken))
         {
@@ -59,7 +63,7 @@ public sealed class StreamingGuardOrchestrator
             var text = pending.ToString();
             pending.Clear();
 
-            var result = await ValidateOneAsync(context, text, buffer.Content, cancellationToken);
+            var result = await ValidateOneAsync(context, text, buffer.Content, output, cancellationToken);
             yield return result;
             if (result.IsTerminated)
             {
@@ -91,7 +95,7 @@ public sealed class StreamingGuardOrchestrator
         // Chunks still held below MinChunkSize when the stream ended
         if (pending.Length > 0)
         {
-            var result = await ValidateOneAsync(context, pending.ToString(), buffer.Content, cancellationToken);
+            var result = await ValidateOneAsync(context, pending.ToString(), buffer.Content, output, cancellationToken);
             yield return result;
             if (result.IsTerminated)
             {
@@ -104,9 +108,23 @@ public sealed class StreamingGuardOrchestrator
             yield break;
         }
 
-        // Verdict on the whole output. It carries no text: everything was forwarded chunk by chunk above.
+        // Verdict on the whole output. It comes before the held text goes out: a stream that is terminated here must not
+        // release the very text it is terminated for.
         buffer.Flush();
-        var finalValidation = await ValidateFinalWithGuardsAsync(context, buffer.Content, cancellationToken);
+        var fullOutput = buffer.Content;
+        var finalValidation = await ValidateFinalWithGuardsAsync(context, fullOutput, cancellationToken);
+
+        if (!finalValidation.ShouldTerminate && output.Forwarded < fullOutput.Length)
+        {
+            var (rest, replaced) = output.Release(fullOutput, fullOutput.Length);
+            yield return new StreamingChunkResult
+            {
+                OriginalChunk = string.Empty,
+                OutputChunk = rest,
+                Validation = replaced ?? TokenValidation.Safe,
+                IsSuppressed = replaced is not null
+            };
+        }
 
         yield return new StreamingChunkResult
         {
@@ -120,52 +138,20 @@ public sealed class StreamingGuardOrchestrator
     private async ValueTask<StreamingChunkResult> ValidateOneAsync(
         GuardContext context,
         string chunk,
-        string bufferContent,
-        CancellationToken cancellationToken)
-    {
-        var (validation, shouldContinue) = await ValidateChunkWithGuardsAsync(
-            context, chunk, bufferContent, cancellationToken);
-
-        if (!shouldContinue)
-        {
-            return new StreamingChunkResult { OriginalChunk = chunk, Validation = validation, IsTerminated = true };
-        }
-
-        if (validation.ShouldSuppress)
-        {
-            return new StreamingChunkResult
-            {
-                OriginalChunk = chunk,
-                OutputChunk = string.IsNullOrEmpty(validation.ReplacementText) ? null : validation.ReplacementText,
-                Validation = validation,
-                IsSuppressed = true
-            };
-        }
-
-        return new StreamingChunkResult { OriginalChunk = chunk, OutputChunk = chunk, Validation = validation };
-    }
-
-    private async ValueTask<(TokenValidation validation, bool shouldContinue)> ValidateChunkWithGuardsAsync(
-        GuardContext context,
-        string chunk,
         string buffer,
+        HeldOutput output,
         CancellationToken cancellationToken)
     {
+        TokenValidation? reported = null;
+        var holdFrom = buffer.Length;
+        output.BeginRound();
+
         foreach (var guard in _guards)
         {
+            TokenValidation result;
             try
             {
-                var result = await guard.ValidateChunkAsync(context, chunk, buffer, cancellationToken);
-
-                if (result.ShouldTerminate)
-                {
-                    return (result, false);
-                }
-
-                if (!result.Passed || result.ShouldSuppress)
-                {
-                    return (result, true);
-                }
+                result = await guard.ValidateChunkAsync(context, chunk, buffer, output.Forwarded, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -173,15 +159,43 @@ public sealed class StreamingGuardOrchestrator
             }
             catch (Exception) when (_options.FailMode == FailMode.Closed)
             {
-                return (GuardErrorVerdict(guard), false);
+                result = GuardErrorVerdict(guard);
             }
             catch (Exception)
             {
                 // FailMode.Open: the guard is skipped
+                continue;
+            }
+
+            if (result.ShouldTerminate)
+            {
+                return new StreamingChunkResult { OriginalChunk = chunk, Validation = result, IsTerminated = true };
+            }
+
+            holdFrom = Math.Min(holdFrom, result.HoldFrom ?? buffer.Length);
+
+            if (result.Replacements is { } places)
+            {
+                output.Replace(result, places);
+            }
+            else if (result.ShouldSuppress)
+            {
+                output.ReplaceChunk(result, buffer.Length - chunk.Length, chunk.Length);
+            }
+            else if (!result.Passed)
+            {
+                reported ??= result;
             }
         }
 
-        return (TokenValidation.Safe, true);
+        var (text, replaced) = output.Release(buffer, holdFrom);
+        return new StreamingChunkResult
+        {
+            OriginalChunk = chunk,
+            OutputChunk = text,
+            Validation = replaced ?? reported ?? TokenValidation.Safe,
+            IsSuppressed = replaced is not null
+        };
     }
 
     private async ValueTask<TokenValidation> ValidateSentenceWithGuardsAsync(
@@ -258,7 +272,9 @@ public sealed class StreamingGuardOrchestrator
 public sealed class StreamingGuardOptions
 {
     /// <summary>
-    /// Maximum buffer size before forced validation (default: 4096)
+    /// How much text may wait at most (default: 4096 characters). Text waits while its end could still become a finding -
+    /// the first half of an address, a private key that is not closed yet - and goes out when this is reached, so a longer
+    /// secret can be split. It also bounds how long a sentence is collected before it is checked.
     /// </summary>
     public int MaxBufferSize { get; set; } = 4096;
 

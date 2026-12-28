@@ -114,7 +114,7 @@ Not part of any preset: the L3 (remote) guards are added explicitly — see
 | PII action per pattern (block / flag / ignore) | `InputGuardOptions.PIIExposureActions`, `OutputGuardOptions.PIILeakageActions` | Empty (severity defaults); see [PII actions](#pii-actions) |
 | Custom guards | `IInputGuard` / `IOutputGuard` + `FluxGuardBuilder.AddInputGuard` / `AddOutputGuard` | Opt-in |
 | Hooks | `FluxGuardBuilder.WithHooks(...)` (`LambdaHooksBuilder`, `IFluxGuardHooks`, `FluxGuardHooks`) | Opt-in |
-| Streaming output validation | `StreamingGuardOrchestrator.ValidateStreamAsync` with `IStreamingGuard`s (e.g. `L1StreamingPIIGuard`, which replaces PII with `[REDACTED]`) | Opt-in: construct it yourself; not part of the `IFluxGuard` pipeline |
+| Streaming output validation | `StreamingGuardOrchestrator.ValidateStreamAsync` with `IStreamingGuard`s (e.g. `L1StreamingPIIGuard`, which replaces PII with `[REDACTED]`; a finding split between chunks is held until it can be replaced - forward each result's `OutputChunk`) | Opt-in: construct it yourself; not part of the `IFluxGuard` pipeline |
 | Statistics / metrics | `FluxGuardBuilder.WithStats(IGuardStatsCollector)`; `InMemoryStatsCollector`, `FluxGuardMetrics` | Opt-in: nothing is recorded without a collector |
 | Dependency injection | `services.AddFluxGuard(...)` (options, `IConfiguration`) | Opt-in |
 | LLM judge (L3) | `FluxGuardBuilder.WithRemoteGuard(apiKey)` / `WithAzureRemoteGuard(endpoint, apiKey, deployment)`; `services.AddFluxGuardRemote(...)` | Opt-in (`FluxGuard.Remote`); asked only on escalation |

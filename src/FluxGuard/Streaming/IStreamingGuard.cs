@@ -29,13 +29,19 @@ public interface IStreamingGuard
     /// </summary>
     /// <param name="context">Guard context</param>
     /// <param name="chunk">Current chunk to validate</param>
-    /// <param name="buffer">Accumulated buffer content</param>
+    /// <param name="buffer">Everything the model has written so far, <paramref name="chunk"/> included</param>
+    /// <param name="forwarded">
+    /// How many characters of <paramref name="buffer"/> have already gone to the reader. The rest is still held, so a guard
+    /// can change it: report <see cref="TokenValidation.Replacements"/> for what it finds from here on, and
+    /// <see cref="TokenValidation.HoldFrom"/> when the end of the text could still become a finding.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Token validation result</returns>
     ValueTask<TokenValidation> ValidateChunkAsync(
         GuardContext context,
         string chunk,
         string buffer,
+        int forwarded,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -49,6 +55,19 @@ public interface IStreamingGuard
         GuardContext context,
         string fullOutput,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// One place to replace in a streamed text
+/// </summary>
+/// <param name="Start">Position of the first character</param>
+/// <param name="Length">Number of characters</param>
+/// <param name="Text">What the reader gets instead (empty: nothing)</param>
+/// <param name="Pattern">What was found there</param>
+public sealed record TextReplacement(int Start, int Length, string Text, string? Pattern = null)
+{
+    /// <summary>Position after the last character</summary>
+    public int End => Start + Length;
 }
 
 /// <summary>
@@ -67,7 +86,8 @@ public sealed record TokenValidation
     public bool ShouldTerminate { get; init; }
 
     /// <summary>
-    /// Whether this chunk should be suppressed/filtered
+    /// Whether text should be suppressed/filtered: the places in <see cref="Replacements"/>, or the whole chunk when
+    /// that is null
     /// </summary>
     public bool ShouldSuppress { get; init; }
 
@@ -75,6 +95,20 @@ public sealed record TokenValidation
     /// Replacement text (if suppression replaces content)
     /// </summary>
     public string? ReplacementText { get; init; }
+
+    /// <summary>
+    /// The places to replace, in positions of the <c>buffer</c> the guard was given. Only these change; the text around
+    /// them is forwarded as it is. Null: <see cref="ShouldSuppress"/> means the whole chunk. A guard reports its places
+    /// again on every call until they are forwarded.
+    /// </summary>
+    public IReadOnlyList<TextReplacement>? Replacements { get; init; }
+
+    /// <summary>
+    /// Position in the <c>buffer</c> from which the text must wait for more, because what follows could turn it into a
+    /// finding (the first half of an address). Null: nothing has to wait. Held text goes out with a later chunk, or when
+    /// the stream ends.
+    /// </summary>
+    public int? HoldFrom { get; init; }
 
     /// <summary>
     /// Risk score (0.0 ~ 1.0)

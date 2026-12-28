@@ -31,7 +31,7 @@ public class StreamingOrchestratorContractTests
     {
         var guard = Substitute.For<IStreamingGuard>();
         guard.IsEnabled.Returns(true);
-        guard.ValidateChunkAsync(Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        guard.ValidateChunkAsync(Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 seenChunks?.Add(call.ArgAt<string>(1));
@@ -47,7 +47,7 @@ public class StreamingOrchestratorContractTests
         var guard = Substitute.For<IStreamingGuard>();
         guard.IsEnabled.Returns(true);
         guard.Name.Returns("broken");
-        guard.ValidateChunkAsync(Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        guard.ValidateChunkAsync(Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns<ValueTask<TokenValidation>>(_ => throw new InvalidOperationException("guard error"));
         guard.ValidateFinalAsync(Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<ValueTask<TokenValidation>>(_ => throw new InvalidOperationException("guard error"));

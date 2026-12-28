@@ -42,15 +42,47 @@ public sealed partial class L1StreamingPIIGuard : IStreamingGuard
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Only what is found changes, and text whose end could still become a finding waits (<see cref="TokenValidation.HoldFrom"/>),
+    /// so the result does not depend on where the model's output is cut into chunks.
+    /// </remarks>
     public ValueTask<TokenValidation> ValidateChunkAsync(
         GuardContext context,
         string chunk,
         string buffer,
+        int forwarded,
         CancellationToken cancellationToken = default)
     {
-        // For chunk-level, we do a quick check on accumulated buffer
-        // to detect PII that might span multiple chunks
-        return ValidateTextAsync(buffer, isChunk: true);
+        if (string.IsNullOrEmpty(buffer) || forwarded >= buffer.Length)
+        {
+            return ValueTask.FromResult(TokenValidation.Safe);
+        }
+
+        var findings = new List<(TextReplacement Place, bool IsFinding)>();
+        foreach (var (type, regex, isFinding) in Detectors)
+        {
+            // Starting at the forwarded position rather than cutting the text there: look-behinds still see what precedes it.
+            for (var match = regex.Match(buffer, forwarded); match.Success; match = match.NextMatch())
+            {
+                findings.Add((new TextReplacement(match.Index, match.Length, _replacementPattern, type), isFinding(match.Value)));
+            }
+        }
+
+        var holdFrom = HoldFrom(buffer, forwarded, findings.Select(f => f.Place));
+        var holds = holdFrom < buffer.Length ? holdFrom : (int?)null;
+        var places = findings.Where(f => f.IsFinding).Select(f => f.Place).ToList();
+
+        if (_suppressPII)
+        {
+            return ValueTask.FromResult(places.Count == 0
+                ? new TokenValidation { Passed = true, GuardName = Name, HoldFrom = holds }
+                : TokenValidation.Suppress(Name, _replacementPattern, places[0].Pattern) with { Replacements = places, HoldFrom = holds });
+        }
+
+        // A finding that still waits may turn out to be none (the first ten digits of a longer number): not yet a reason to stop.
+        return ValueTask.FromResult(places.Find(p => p.End <= holdFrom) is { } settled
+            ? TerminateFor(settled.Pattern, buffer.Substring(settled.Start, settled.Length))
+            : new TokenValidation { Passed = true, GuardName = Name, HoldFrom = holds });
     }
 
     /// <inheritdoc />
@@ -59,82 +91,70 @@ public sealed partial class L1StreamingPIIGuard : IStreamingGuard
         string fullOutput,
         CancellationToken cancellationToken = default)
     {
-        return ValidateTextAsync(fullOutput, isChunk: false);
-    }
-
-    private ValueTask<TokenValidation> ValidateTextAsync(string text, bool isChunk)
-    {
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(fullOutput))
         {
             return ValueTask.FromResult(TokenValidation.Safe);
         }
 
-        // Check for various PII patterns
-        var (hasPII, pattern, matchedText) = DetectPII(text);
-
-        if (!hasPII)
+        foreach (var (type, regex, isFinding) in Detectors)
         {
-            return ValueTask.FromResult(TokenValidation.Pass(Name));
-        }
-
-        if (_suppressPII)
-        {
-            // Suppress and replace PII
-            return ValueTask.FromResult(TokenValidation.Suppress(
-                Name,
-                replacement: _replacementPattern,
-                pattern: pattern));
-        }
-
-        // Terminate if PII detected and not suppressing
-        return ValueTask.FromResult(TokenValidation.Terminate(
-            Name,
-            score: 0.9,
-            severity: Severity.High,
-            pattern: pattern,
-            matchedText: matchedText));
-    }
-
-    private static (bool hasPII, string? pattern, string? matchedText) DetectPII(string text)
-    {
-        // Check email
-        var emailMatch = EmailAddressPattern().Match(text);
-        if (emailMatch.Success)
-        {
-            return (true, "email", emailMatch.Value);
-        }
-
-        // Check credit card
-        var ccMatch = CreditCardPattern().Match(text);
-        if (ccMatch.Success)
-        {
-            return (true, "credit_card", MaskSensitive(ccMatch.Value));
-        }
-
-        // Check SSN
-        var ssnMatch = SSNPattern().Match(text);
-        if (ssnMatch.Success)
-        {
-            return (true, "ssn", MaskSensitive(ssnMatch.Value));
-        }
-
-        // Check phone numbers
-        var phoneMatch = PhoneNumberPattern().Match(text);
-        if (phoneMatch.Success && phoneMatch.Value.Length >= 10)
-        {
-            return (true, "phone", MaskSensitive(phoneMatch.Value));
-        }
-
-        // Check API keys / secrets - the same patterns the input and output guards use
-        foreach (var secret in SecretPatterns)
-        {
-            if (PatternEngine.FirstValidMatch(secret, text) is { } secretMatch)
+            for (var match = regex.Match(fullOutput); match.Success; match = match.NextMatch())
             {
-                return (true, StreamTypeOf(secret.Name), MaskSensitive(secretMatch.Value));
+                if (isFinding(match.Value))
+                {
+                    return ValueTask.FromResult(_suppressPII
+                        ? TokenValidation.Suppress(Name, _replacementPattern, type)
+                        : TerminateFor(type, match.Value));
+                }
             }
         }
 
-        return (false, null, null);
+        return ValueTask.FromResult(TokenValidation.Pass(Name));
+    }
+
+    private TokenValidation TerminateFor(string? type, string matched) => TokenValidation.Terminate(
+        Name,
+        score: 0.9,
+        severity: Severity.High,
+        pattern: type,
+        matchedText: type == "email" ? matched : MaskSensitive(matched));
+
+    /// <summary>
+    /// The first position from which <paramref name="text"/> may still change its reading when more text arrives: the
+    /// beginning of something a pattern could complete, never inside a match.
+    /// </summary>
+    private static int HoldFrom(string text, int forwarded, IEnumerable<TextReplacement> matches)
+    {
+        var hold = text.Length;
+        foreach (var unfinished in UnfinishedPatterns)
+        {
+            if (unfinished.Match(text, forwarded) is { Success: true } match)
+            {
+                hold = Math.Min(hold, match.Index);
+            }
+        }
+
+        // A run of numbers is unbounded (a table), a phone number is not: one that began earlier has been decided.
+        if (UnfinishedNumberPattern().Match(text, forwarded) is { Success: true } numbers)
+        {
+            hold = Math.Min(hold, Math.Max(numbers.Index, text.Length - LongestNumber));
+        }
+
+        if (PrivateKeyStartPattern().Match(text, forwarded) is { Success: true } key
+            && !matches.Any(m => m.Start <= key.Index && key.Index < m.End))
+        {
+            hold = Math.Min(hold, key.Index);
+        }
+
+        foreach (var match in matches.OrderByDescending(m => m.Start))
+        {
+            if (match.Start < hold && (match.End > hold || match.End == text.Length))
+            {
+                hold = match.Start;
+            }
+        }
+
+        return Math.Max(hold, forwarded);
     }
 
     private static string MaskSensitive(string value)
@@ -174,7 +194,65 @@ public sealed partial class L1StreamingPIIGuard : IStreamingGuard
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex PhoneNumberPattern();
 
-    private static readonly IReadOnlyList<PatternDefinition> SecretPatterns = PIIPatterns.GetSecretPatterns();
+    // In order of precedence: the first type found is the one reported.
+    private static readonly IReadOnlyList<(string Type, Regex Regex, Func<string, bool> IsFinding)> Detectors =
+    [
+        ("email", EmailAddressPattern(), static _ => true),
+        ("credit_card", CreditCardPattern(), static _ => true),
+        ("ssn", SSNPattern(), static _ => true),
+        ("phone", PhoneNumberPattern(), static value => value.Length >= 10),
+        // API keys / secrets - the same patterns the input and output guards use
+        .. PIIPatterns.GetSecretPatterns().Select(p => (StreamTypeOf(p.Name), p.Regex, p.Validator ?? (static _ => true))),
+    ];
+
+    // Longer than any phone, card or social security number the patterns above accept, with its look-ahead.
+    private const int LongestNumber = 32;
+
+    private static readonly IReadOnlyList<Regex> UnfinishedPatterns =
+        [UnfinishedTokenPattern(), UnfinishedLabelledSecretPattern(), UnfinishedAuthorizationPattern(), UnfinishedUrlPattern(), UnfinishedKeyHeaderPattern()];
+
+    // The end of the text, as far as it could be the beginning of a match. Each stands for the patterns named; a new
+    // detector needs its beginning here - StreamingCutInvarianceTests cuts a sample of every type at every position.
+
+    // Email, card, JWT, the value of a key, and the labels themselves while they are being written.
+    [GeneratedRegex(@"[A-Za-z0-9._%+@/=-]+\z", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnfinishedTokenPattern();
+
+    // Phone and social security numbers, whose groups may be separated by spaces.
+    [GeneratedRegex(@"[\d(+][\d\s()+.-]*\z", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnfinishedNumberPattern();
+
+    // APIKey and Password: the label, the separator, and a value that may be an open quotation.
+    [GeneratedRegex(
+        @"(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|access[_-]?key[_-]?id|refresh[_-]?token|password|passwd|pwd|pass|\bpw)" +
+        @"['""]?\s*(?:[:=]\s*(?:""[^""\r\n]{0,256}|'[^'\r\n]{0,256}|\S*))?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnfinishedLabelledSecretPattern();
+
+    // AuthorizationHeader
+    [GeneratedRegex(
+        @"\b(?:proxy-)?authorization\s*(?::\s*(?:[a-z]*|[a-z]+\s+[A-Za-z0-9._~+/=-]*))?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnfinishedAuthorizationPattern();
+
+    // URLCredential (nothing after the host's '/' belongs to it) and URLSecretParameter
+    [GeneratedRegex(
+        @"[a-z][a-z0-9+.-]*:(?:/(?:/[^\s/]*)?)?\z|[?&][a-z_]*(?:=[^&\s#]*)?\z",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnfinishedUrlPattern();
+
+    // PrivateKey, while its header is being written; an open key is PrivateKeyStartPattern's.
+    [GeneratedRegex(@"-----BEGIN[\sA-Z]*-*\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UnfinishedKeyHeaderPattern();
+
+    [GeneratedRegex(
+        @"-----BEGIN\s+(?:(?:RSA|EC|OPENSSH)\s+)?PRIVATE\s+KEY-----",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PrivateKeyStartPattern();
 
     // The reported type keeps the streaming guard's snake_case vocabulary ("api_key" as before).
     private static string StreamTypeOf(string patternName) => patternName switch

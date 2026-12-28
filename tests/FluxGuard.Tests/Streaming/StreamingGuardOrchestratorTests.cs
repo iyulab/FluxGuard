@@ -30,7 +30,7 @@ public class StreamingGuardOrchestratorTests
         guard.IsEnabled.Returns(true);
         guard.ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => new ValueTask<TokenValidation>(TokenValidation.Safe));
         guard.ValidateFinalAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -75,7 +75,7 @@ public class StreamingGuardOrchestratorTests
         var callCount = 0;
         guard.ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 if (Interlocked.Increment(ref callCount) == 2)
@@ -114,7 +114,7 @@ public class StreamingGuardOrchestratorTests
         guard.IsEnabled.Returns(true);
         guard.ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => new ValueTask<TokenValidation>(new TokenValidation
             {
                 Passed = false,
@@ -143,7 +143,7 @@ public class StreamingGuardOrchestratorTests
         guard.IsEnabled.Returns(true);
         guard.ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => new ValueTask<TokenValidation>(new TokenValidation
             {
                 Passed = false,
@@ -212,7 +212,7 @@ public class StreamingGuardOrchestratorTests
         results.Where(r => !r.IsFinal).Should().ContainSingle();
         await disabledGuard.DidNotReceive().ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<CancellationToken>());
+            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     #endregion
@@ -226,7 +226,7 @@ public class StreamingGuardOrchestratorTests
         failingGuard.IsEnabled.Returns(true);
         failingGuard.ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), Arg.Any<CancellationToken>())
+            Arg.Any<string>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns<ValueTask<TokenValidation>>(_ => throw new InvalidOperationException("guard error"));
         failingGuard.ValidateFinalAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -289,7 +289,7 @@ public class StreamingGuardOrchestratorTests
 
         await guard.Received(1).ValidateChunkAsync(
             Arg.Any<GuardContext>(), Arg.Any<string>(),
-            Arg.Any<string>(), cts.Token);
+            Arg.Any<string>(), Arg.Any<int>(), cts.Token);
     }
 
     #endregion

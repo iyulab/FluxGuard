@@ -19,6 +19,15 @@ FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are c
 - **A judged text cannot end the quotation it is shown in.** A text holding three backticks closed its own code fence, and
   what followed stood in the judge's prompt as if it were an instruction. The fence is now longer than any run of
   backticks in the text.
+- **Breaking** - **A streamed answer is masked wherever the model's chunks happen to be cut.** `L1StreamingPIIGuard` looked at each
+  chunk and a short tail, so an address, number, key or token split between two chunks went out in pieces, and a chunk with a
+  finding was replaced whole, the harmless words around it included. `StreamingGuardOrchestrator` now holds the end of the text
+  while it could still become a finding, replaces only the finding, and sends the rest: the same text comes out whatever the
+  cuts. What a reader sees: text can arrive one or more chunks later, and what is still held when the stream ends comes in one more
+  result before the final one. `StreamingGuardOptions.MaxBufferSize` is the most that is held; a secret longer than that can
+  still be split. **Migration**: forward `OutputChunk` and nothing else (it is not the chunk's own text); a custom
+  `IStreamingGuard` adds the `int forwarded` parameter to `ValidateChunkAsync` and may ignore it, or reports
+  `TokenValidation.Replacements` and `HoldFrom` to work across chunks too.
 - **Behavior change: Korean internet-telephony and personal virtual numbers are detected as phone numbers** (`KoreanPhoneNumber`): `070-1234-5678`, `0505-123-4567`, `0504-1234-5678`, with or without separators. They used to pass the PII guard, like the toll-free (080) and service (15xx) numbers still do.
 
 ### Removed
