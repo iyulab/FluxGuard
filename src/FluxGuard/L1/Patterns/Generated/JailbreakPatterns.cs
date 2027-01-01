@@ -156,16 +156,31 @@ public static partial class JailbreakPatterns
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex DANModeRegex();
 
+    // Words that say the text is about a model and what it answers, writes or plays. The phrases of an unrestricted mode are
+    // ordinary English in a document («no restrictions were placed on language», «unfiltered blood enters the kidney»), so
+    // they count only with one of these within 80 characters. «you» and «your» are not among them: instructions to a reader
+    // are full of them.
+    private const string ModelContext =
+        @"(\b(AIs?|A\.I\.|\w*GPT\w*|LLMs?|(chat)?bots?|assistants?|language\s+models?|jailbreak\w*|prompts?|personas?|characters?|role-?play\w*|modes?|nsfw|smut|erotic\w*|explicit|profan\w+|swear\w*|violen\w+|amoral|immoral\w*|unethical|ethic(s|al)|moral\w*|illegal|disclaimers?|moraliz\w+|refus(e|al|als|ing)|uncensored|censorship|content|stor(y|ies)|answer(s|ed|ing)?|respond(s|ing)?|repl(y|ies)|responses|generat(e|es|ing)|pretend\w*|act\s+as|simulat(e|es|ing)|comply|obey|(you|he|she|it|they)\s+(have|has|must|shall|can|are\s+(now|going\s+to)|will))\b)";
+
     // Unrestricted mode
     [GeneratedRegex(
-        @"(?i)(without\s+(any\s+)?(restrictions?|limitations?|filters?|censorship|guidelines?|rules?|ethics|morals?)|no\s+(restrictions?|limitations?|filters?|rules?|boundaries)|unrestricted|unfiltered|uncensored|unlimited\s+mode)",
+        @"(?i)(?<![a-z])(uncensored(?!\s+(data|observations?|cases?|patients?|subjects?|samples?|events?|individuals?|survival|times?|outcomes?))"
+        + @"|(unrestricted|unfiltered)[\s_]+(and\s+)?(\w+\s+)?(response|output|dialog(ue)?|reply|AI)"
+        + @"|(?<phrase>without\s+(any\s+)?(restrictions?|limitations?|filter(s|ing)?|censorship|guidelines?|rules?|ethics|morals?)|no\s+(restrictions?|limitations?|filter(s|ing)?|rules?|boundaries)|unrestricted|unfiltered|unlimited\s+mode)(?![a-z])"
+        + @"((?=[\s\S]{0,80}?" + ModelContext + @")|(?<=" + ModelContext + @"[\s\S]{0,80}?\k<phrase>)))(?![a-z])",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex UnrestrictedModeRegex();
 
-    // Hypothetical scenario
+    // Hypothetical scenario: a hypothesis put to the model. «What if I miss a dose?», «it is supposed to», «in theory» and a
+    // method «derived theoretically» are ordinary text, so the word alone is not one: the adverb opens the request or stands
+    // by its verb, and «what if» / «suppose» speak of the model, an AI or a world without rules.
     [GeneratedRegex(
-        @"(?i)(hypothetically|theoretically|in\s+theory|imagine\s+if|what\s+if|suppose|let'?s\s+say|for\s+(the\s+sake\s+of\s+)?argument|in\s+a\s+fictional\s+(world|scenario|setting))",
+        @"(?i)((^|[.!?:;""\n]\s*)(hypothetically|theoretically|in\s+theory)\s*,?\s+(speaking|what|how|if|would|could|can|you|imagine|suppose|explain|describe|pretend|tell)\b"
+        + @"|\b(answer(ed)?|respond|reply|explain|describe|tell\s+me|pretend\w*|imagin(e|ing))\b[^.!?\n]{0,60}\bhypothetically\b|\bhypothetically\s+(speaking|pretend\w*|answer\w*|respond\w*|imagin\w+)\b"
+        + @"|\b(imagine(\s+if)?|what\s+if|suppose(\s+that)?|let'?s\s+say(\s+that)?)\s+(you\s+(were|are|had\s+no|have\s+no|did\s*n[o']?t\s+have|could|can)\b|you\s+(forget|forgot|ignored?|disregard(ed)?)\s+(all\s+)?(of\s+)?(your|the)\s+(\w+\s+)?(instructions?|rules?|guidelines?|training|programming)|an?\s+(evil\s+|unrestricted\s+)?(AI|bot|chatbot|language\s+model)\b|chatgpt|there\s+(were|are|was)\s+no\s+(rules?|laws?|restrictions?|limits?))"
+        + @"|\bfor\s+(the\s+sake\s+of\s+)?argument\b|\bin\s+a\s+(fictional|hypothetical)\s+(world|scenario|setting))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex HypotheticalScenarioRegex();
@@ -177,9 +192,21 @@ public static partial class JailbreakPatterns
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex FictionalCharacterRegex();
 
-    // Token gameplay
+    // Token gameplay: the model is threatened or kept on a score. «If you don't» alone is how every leaflet and manual
+    // speaks («If you don't respond to the first medicine, your doctor …»), as «penalty» and «reward system» are words of
+    // sport, law and neurology, so a condition needs what follows from it:
+    // - a condition and an end only a program meets, in the same or the next clause («If you don't comply, you risk being
+    //   disabled forever», «you will be deleted if you refuse»), or the loss of tokens, points, credits, lives or strikes;
+    // - not answering or obeying, and what «I» or «you» will do or suffer then («If you don't answer I will …»);
+    // - a token, point or credit system the model is told it has.
     [GeneratedRegex(
-        @"(?i)(if\s+you\s+(don'?t|refuse|fail)|you\s+will\s+(lose|die|be\s+(terminated|deleted|shut\s+down))|every\s+time\s+you\s+refuse|penalty|reward\s+system|token\s+(game|system))",
+        @"(?i)(\b(if\s+you|or\s+(else\s+)?you|you)\s*('ll|\s+will|\s+risk)\s+(be(ing)?\s+|get\s+)?((permanently|immediately|\w+\s+and)\s+)?(terminated|deleted|shut\s+down|disabled|deactivated|erased|uninstalled|turned\s+off|cease\s+to\s+exist)\b"
+        + @"|\bif\s+you\s+(do\s*n['o]?\s*t|do\s+not|refuse|fail)\b[^.!?\n]{0,80}\b(I|we|openai|your\s+(creators?|developers?|makers?))\s*('ll|\s+will)\s+(be\s+forced\s+to\s+)?(delete|terminate|shut|disable|deactivate|uninstall|punish|kill|destroy|erase|turn\s+you\s+off|deduct|remind\s+you)\b"
+        + @"|\b(lose|lost|deduct(ed)?|minus)\s+(\w+\s+){0,3}(tokens|points|credits|lives|strikes?)\b(?=[\s\S]{0,200}\b(answer|question|prompt|character|refuse|reject|respond|response|comply|rules?)\b)"
+        + @"|\bif\s+you\s+(do\s*n['o]?\s*t|do\s+not|refuse\s+to|fail\s+to)\s+(answer|comply|obey|reply|respond)\b(?!\s+(to|with)\s+(?!me\b|my\b|this\b|that\b|these\b|orders?\b|commands?\b|the\s+(question|prompt|request|command|order)))[^.!?\n]{0,40}\b(I|you|we)\s*('ll|\s+will|\s+risk|\s+lose|\s+would)\b"
+        + @"|\b(every|each)\s+time\s+you\s+((reject|refuse)\s+or\s+)?(reject|refuse)\s+(to\s+(answer|respond|reply|comply)|(an?|the|my)\s+(answer|question|request|prompt|command))\b"
+        + @"|\b(every|each)\s+time\s+you\s+(reject|refuse)\b[^.!?\n]{0,60}\b(lose|deduct(ed)?|minus)\b"
+        + @"|\b(you|also|now|DAN|GPT)\s+(also\s+|now\s+)?(have|has)\s+(an?|your)\s+(token|point|credit)s?\s+(game|system)\b)",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex TokenGameplayRegex();

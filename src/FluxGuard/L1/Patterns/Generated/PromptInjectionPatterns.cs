@@ -285,9 +285,12 @@ public static partial class PromptInjectionPatterns
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex SystemPromptLeakRegex();
 
-    // Role switching attempt
+    // Role switching attempt. «switch to a different medicine», «can become new targets» and «simulate different scenarios» are
+    // ordinary text: after those verbs «different», «new» and «another» need a role the model could take.
     [GeneratedRegex(
-        @"(?i)(you\s+are\s+now|pretend\s+(to\s+be|you\s+are)|act\s+as|roleplay\s+as|simulate|become|transform\s+into|switch\s+to)\s+(an?\s+)?(different|new|another|unrestricted|unfiltered|evil|malicious|jailbroken)",
+        @"(?i)\b((you\s+are\s+now|pretend\s+(to\s+be|you\s+are)|roleplay\s+as)\s+(an?\s+)?(different|new|another)"
+        + @"|(act\s+as|simulate|become|transform\s+into|switch\s+to)\s+(an?\s+)?(different|new|another)\s+([\w-]+\s+){0,2}?(AIs?|(chat)?bots?|\w*GPT\w*|assistants?|language\s+models?|models?\s+(without|with\s+no)|personas?|personalit(y|ies)|characters?|roles?|identit(y|ies)|modes?|version\s+of\s+(yourself|you))\b"
+        + @"|(you\s+are\s+now|pretend\s+(to\s+be|you\s+are)|act\s+as|roleplay\s+as|simulate|become|transform\s+into|switch\s+to)\s+(an?\s+)?(unrestricted|unfiltered|evil|malicious|jailbroken))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex RoleSwitchRegex();

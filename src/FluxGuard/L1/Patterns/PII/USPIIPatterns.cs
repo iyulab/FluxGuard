@@ -119,9 +119,21 @@ public static partial class USPIIPatterns
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex USPassportRegex();
 
+    private const string StateAbbreviation =
+        "(?:A[KLRZ]|C[AOT]|D[CE]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|PR|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])";
+
+    private const string StateName =
+        "(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa"
+        + "|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada"
+        + "|New (?:Hampshire|Jersey|Mexico|York)|(?:North|South) (?:Carolina|Dakota)|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island"
+        + "|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming)";
+
     // US ZIP code: XXXXX or XXXXX-XXXX
     [GeneratedRegex(
-        @"\b\d{5}(?:-\d{4})?\b",
+        // Any five digits are not a ZIP code («1 in 10000», an order number): require a "ZIP" label, or a state as an
+        // address writes it - its abbreviation after a place («Boston, MA», «Boston MA») or its name. The match, and so a
+        // mask, is the number alone.
+        @"(?<=(?i:\bzip\b(?:\s*\+\s*4)?(?:\s*code)?)[^\d\n]{0,10}|(?:,\s*|\b[A-Z][a-z]+\s+)" + StateAbbreviation + @"\.?,?\s+|\b" + StateName + @",?\s+)\d{5}(?:-\d{4})?\b",
         RegexOptions.Compiled,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex USZipCodeRegex();

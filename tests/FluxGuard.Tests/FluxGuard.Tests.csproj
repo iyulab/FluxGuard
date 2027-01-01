@@ -37,6 +37,7 @@
   <ItemGroup>
     <None Update="**\pipa-unique-identifiers.tsv" CopyToOutputDirectory="PreserveNewest" />
     <None Update="**\credential-samples.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="**\benign-document-text.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

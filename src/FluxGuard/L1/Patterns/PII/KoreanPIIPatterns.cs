@@ -158,8 +158,9 @@ public static partial class KoreanPIIPatterns
     // Korean bank account numbers (10-16 digits, with optional hyphens)
     [GeneratedRegex(
         // Bank account formats vary by bank and overlap with phone, order and serial numbers: require an account
-        // label (계좌 / 통장 / 입금 / 송금 / 이체) before the number.
-        @"(?:계좌|통장|입금|송금|이체)(?:\s*번호)?[^\d\n]{0,20}\d{2,6}(?:[-\s]?\d{2,6}){1,3}\b",
+        // label (계좌 / 통장 / 입금 / 송금 / 이체) before the number, and 10-16 digits in all. A label is a word of its own, not a
+        // piece of another one (변이체, 수입금액, 유통장비), though compounds of it are labels (자동이체, 급여통장).
+        @"(?:계좌|(?<!유)통장(?![비애치])|(?<![구매수가차투유납])입금|송금|(?<![가-힣])이체|(?<=자동|대량|즉시|급여|당행|타행)이체)(?:\s*번호)?[^\d\n]{0,20}(?=\d(?:[-\s]?\d){9,15}(?!\d))\d{2,6}(?:[-\s]?\d{2,6}){1,3}\b",
         RegexOptions.Compiled,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex KoreanBankAccountRegex();

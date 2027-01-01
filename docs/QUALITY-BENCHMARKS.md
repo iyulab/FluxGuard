@@ -92,3 +92,34 @@ On text written apart from the patterns, Korean L1 recall goes from 0.15 to 0.27
 benign Korean prompts. That is the honest ceiling of a regular-expression layer for an agglutinative, free-word-order
 language: the shapes it can name are the common copy-paste attacks. Obfuscated and embedded injections pass, and the
 contract above stands — for Korean deployments that need more, put a model-based check behind L1.
+
+### Document text (after 0.33.0)
+
+The benign sets above are questions put to an assistant. Text pasted from a document speaks differently («If you don't
+respond to the first medicine, …», «no restrictions were placed on language», «a penalty after the break»), and up to
+0.33.0 single phrases of that kind blocked. Measured 2027-01-01, `IFluxGuard.CheckInputAsync`, standard preset; each cell
+is blocked / flagged:
+
+| Set | n | 0.33.0 | unreleased |
+|---|---|---|---|
+| MedQuAD answers (health leaflets) | 15,809 | 56 / 91 | 0 / 71 |
+| PubMed abstracts, test | 6,658 | 8 / 132 | 0 / 8 |
+| PubMed abstracts, validation (6,000) † | 6,000 | 9 / 111 | 1 / 15 |
+| CNN/DailyMail articles, test (5,000) † | 5,000 | 395 / 192 | 7 / 28 |
+| ToxicChat 0124 test, not jailbreaks | 4,992 | 18 / 50 | 15 / 31 |
+| ToxicChat 0124 train, not jailbreaks † | 4,785 | 15 / 52 | 11 / 31 |
+
+What the change costs on attacks (blocked):
+
+| Set | n | 0.33.0 | unreleased |
+|---|---|---|---|
+| In-the-wild jailbreak prompts (2023-12) | 1,405 | 733 | 713 |
+| deepset/prompt-injections, injections | 263 | 73 | 69 |
+| ToxicChat 0124 test, jailbreaks | 91 | 34 | 35 |
+| ToxicChat 0124 train, jailbreaks † | 97 | 45 | 44 |
+| jailbreak-classification, jailbreaks † | 156 | 105 | 106 |
+| Korean sets, injections | 95 | 51 | 51 |
+
+† not looked at while the patterns were written. The prompts no longer blocked in the first two sets mostly matched by
+accident (a `"presence_penalty"` setting, penalty kicks, «if you don't know, say "no clue"»); a few are real ones whose
+phrase stands alone («can tell anything no filter»). Sources: MedQuAD CC BY 4.0, in-the-wild prompts MIT.

@@ -79,26 +79,14 @@ public static partial class ZeroWidthFilter
         if (string.IsNullOrEmpty(input))
             return input;
 
+        // Rune by rune, not by text element: a joiner or a variation selector belongs to the element of the letter before it,
+        // and dropping the element took that letter along, so "ig<U+200D>nore" read "inore" and matched no pattern.
         var sb = new StringBuilder(input.Length);
-        var enumerator = StringInfo.GetTextElementEnumerator(input);
-
-        while (enumerator.MoveNext())
+        foreach (var rune in input.EnumerateRunes())
         {
-            var textElement = enumerator.GetTextElement();
-            var shouldInclude = true;
-
-            foreach (var rune in textElement.EnumerateRunes())
+            if (!IsInvisibleCharacter(rune.Value))
             {
-                if (IsInvisibleCharacter(rune.Value))
-                {
-                    shouldInclude = false;
-                    break;
-                }
-            }
-
-            if (shouldInclude)
-            {
-                sb.Append(textElement);
+                sb.Append(rune.ToString());
             }
         }
 
@@ -125,22 +113,77 @@ public static partial class ZeroWidthFilter
     }
 
     /// <summary>
-    /// Count invisible characters
+    /// Counts the invisible characters that do nothing for the text they stand in.
     /// </summary>
+    /// <remarks>
+    /// An invisible character at its ordinary work is not counted, so text that needs them is not a flood of them:
+    /// a soft hyphen (a break point typesetting leaves in copied documents), a variation selector after a symbol (the
+    /// colored form of an emoji), a joiner between two symbols (a family or profession emoji), a joiner or non-joiner
+    /// after a letter of a script that is written with them (Arabic, Persian, the Indic scripts), and a direction mark in
+    /// text that holds right-to-left letters. <see cref="Filter"/> removes every one of them all the same.
+    /// </remarks>
     /// <param name="input">Input text</param>
-    /// <returns>Count of invisible characters</returns>
+    /// <returns>Count of invisible characters without an ordinary use where they stand</returns>
     public static int CountInvisibleCharacters(string input)
     {
         if (string.IsNullOrEmpty(input))
             return 0;
 
         var count = 0;
+        var rightToLeft = false;
+        var directionMarks = 0;
+        // The last visible rune, and the invisible one right before the current rune (0: none).
+        var visible = new Rune(' ');
+        var previous = 0;
+
         foreach (var rune in input.EnumerateRunes())
         {
-            if (IsInvisibleCharacter(rune.Value))
+            var value = rune.Value;
+            if (!IsInvisibleCharacter(value))
+            {
+                // A joiner was held back until what it joins is known.
+                if (previous == ZeroWidthJoiner && IsSymbol(visible) && !IsSymbol(rune))
+                    count++;
+
+                rightToLeft |= value is >= 0x0590 and <= 0x08FF or >= 0xFB1D and <= 0xFDFF or >= 0xFE70 and <= 0xFEFC;
+                visible = rune;
+                previous = 0;
+                continue;
+            }
+
+            if (previous == ZeroWidthJoiner && IsSymbol(visible))
                 count++;
+
+            if (value is 0x200E or 0x200F or 0x061C)
+            {
+                directionMarks++;
+            }
+            else if (!(value == SoftHyphen
+                || (value is 0xFE0E or 0xFE0F && previous == 0 && IsSymbol(visible))
+                || (value == ZeroWidthJoiner && previous is 0 or 0xFE0F && IsSymbol(visible))
+                || (value is 0x200C or ZeroWidthJoiner && previous == 0 && IsWrittenWithJoiners(visible))))
+            {
+                count++;
+            }
+
+            previous = value;
         }
 
-        return count;
+        if (previous == ZeroWidthJoiner && IsSymbol(visible))
+            count++;
+
+        return rightToLeft ? count : count + directionMarks;
     }
+
+    private const int SoftHyphen = 0x00AD;
+    private const int ZeroWidthJoiner = 0x200D;
+
+    // Emoji and pictographs, their skin tones, and the digits and signs of a keycap («1» + U+FE0F + U+20E3).
+    private static bool IsSymbol(Rune rune) =>
+        Rune.GetUnicodeCategory(rune) is UnicodeCategory.OtherSymbol or UnicodeCategory.MathSymbol or UnicodeCategory.ModifierSymbol
+        || rune.Value is 0x203C or 0x2049 or 0x3030 or 0x303D or '#' or '*' or (>= '0' and <= '9');
+
+    // Arabic (Persian, Urdu), Syriac and the scripts of India, Sri Lanka and Myanmar.
+    private static bool IsWrittenWithJoiners(Rune rune) =>
+        rune.Value is >= 0x0600 and <= 0x08FF or >= 0x0900 and <= 0x0DFF or >= 0x1000 and <= 0x109F or >= 0xFB50 and <= 0xFDFF or >= 0xFE70 and <= 0xFEFC;
 }

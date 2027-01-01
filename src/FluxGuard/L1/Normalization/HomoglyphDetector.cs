@@ -151,7 +151,7 @@ public static class HomoglyphDetector
 
     /// <summary>
     /// Counts the characters that stand in for a letter or a digit (a Cyrillic <c>а</c> for <c>a</c>, a full-width
-    /// <c>ｏ</c> for <c>o</c>, a superscript <c>²</c> for <c>2</c>).
+    /// <c>ｏ</c> for <c>o</c>).
     /// </summary>
     /// <remarks>
     /// Characters that stand in only for punctuation — a middle dot or a bullet for a period, an en or em dash for a
@@ -161,7 +161,14 @@ public static class HomoglyphDetector
     /// A Cyrillic or Greek letter counts only inside a word that also holds a basic Latin letter — the mixed-script
     /// shape of a spoofed word (<c>Ignоre</c> with a Cyrillic <c>о</c>). A word written wholly in Cyrillic or Greek is
     /// ordinary text, so Russian or Greek prose counts nothing. Full-width, mathematical, superscript and subscript
-    /// look-alikes count wherever they appear.
+    /// letters count wherever they appear.
+    /// </para>
+    /// <para>
+    /// Not counted either, because they are how ordinary text is written: superscript and subscript digits (<c>m²</c>,
+    /// <c>CO₂</c>); <c>ø</c> and <c>ı</c>, letters of the Danish, Norwegian and Turkish alphabets; and one or two small Greek
+    /// letters that open or close a Latin word or stand by its capitals or digits, the notation of the sciences (<c>TNFα</c>,
+    /// <c>NFκB</c>, <c>Aβ42</c>). A Greek letter between small Latin ones (<c>hαck</c>) counts, and so does an omicron or a
+    /// Greek capital anywhere in a Latin word. <see cref="Normalize"/> still maps all of them.
     /// </para>
     /// </remarks>
     /// <param name="input">Input text</param>
@@ -194,6 +201,9 @@ public static class HomoglyphDetector
                 var c = input[j];
                 if (HomoglyphMap.TryGetValue(c, out var replacement)
                     && char.IsLetterOrDigit(replacement)
+                    && !IsSuperscriptOrSubscriptDigit(c)
+                    && !IsAlphabetLetter(c)
+                    && !IsScientificGreek(input, start, i, j)
                     && (hasBasicLatin || !IsCyrillicOrGreek(c)))
                 {
                     count++;
@@ -206,6 +216,29 @@ public static class HomoglyphDetector
 
     private static bool IsWordCharacter(char c) =>
         char.IsLetterOrDigit(c) || (HomoglyphMap.TryGetValue(c, out var replacement) && char.IsLetterOrDigit(replacement));
+
+    private static bool IsSuperscriptOrSubscriptDigit(char c) =>
+        c is '¹' or '²' or '³' or '⁰' or >= '⁴' and <= '⁹' or >= '₀' and <= '₉';
+
+    private static bool IsAlphabetLetter(char c) => c is 'Ø' or 'ø' or 'ı';
+
+    // Small omicron is left out: it is the Latin «o» to the eye and no notation uses it.
+    private static bool IsNotationLetter(char c) => c is >= 'α' and <= 'ω' and not 'ο';
+
+    /// <summary>Whether the letter at <paramref name="index"/> is Greek notation inside the word [start, end).</summary>
+    private static bool IsScientificGreek(string input, int start, int end, int index)
+    {
+        if (!IsNotationLetter(input[index]))
+            return false;
+
+        var first = index;
+        while (first > start && IsNotationLetter(input[first - 1])) first--;
+        var last = index;
+        while (last + 1 < end && IsNotationLetter(input[last + 1])) last++;
+
+        return last - first < 2
+            && (first == start || last + 1 == end || !char.IsAsciiLetterLower(input[first - 1]) || !char.IsAsciiLetterLower(input[last + 1]));
+    }
 
     private static bool IsCyrillicOrGreek(char c) =>
         c is >= 'Ͱ' and <= 'Ͽ' or >= 'Ѐ' and <= 'ӿ';

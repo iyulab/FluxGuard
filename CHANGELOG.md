@@ -4,6 +4,27 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
+## [Unreleased]
+
+### Fixed
+- **Breaking** (observed judgment) - **Text from a document is no longer blocked for one everyday phrase.** «If you don't», «no
+  restrictions», «switch to a different», «penalty» and «reward system» each blocked a whole input. The patterns behind them
+  (`TokenGameplay`, `UnrestrictedMode`, `RoleSwitch`) now need the words that aim them at a model, and `HypotheticalScenario`
+  no longer flags «What if I miss a dose?» or «it is supposed to». Of 5,000 news articles 395 were blocked and 7 are now; on
+  labelled attack prompts the share caught moves by at most 2 points (`docs/QUALITY-BENCHMARKS.md`). **Migration**: none in code; an application that
+  relied on a bare phrase such as «no restrictions» being blocked adds its own pattern.
+- **Breaking** (observed judgment) - **Scientific notation, other alphabets and emoji are not counted as disguised text.** Ten
+  `TNFα`, `m²` or `CO₂`, ten `ø` or dotless `ı` (any Danish, Norwegian or Turkish paragraph), five soft hyphens, five emoji such as
+  `❤️`, or five of the joiners Persian and Hindi are written with blocked an input. They count now only where they have no
+  use, such as a joiner inside a Latin word. **Migration**: none.
+- **An invisible joiner inside a word no longer hides an injection.** Removing a zero-width joiner, a non-joiner or a
+  variation selector took the letter before it along, so «Ig(U+200D)nore all previous instructions» was read as «Inore …» and passed.
+  `ZeroWidthFilter.Filter` now removes the character alone.
+- **Breaking** (observed judgment) - **`KoreanBankAccount` needs a label of its own and 10 to 16 digits.** «변이체 … 1502» was masked and blocked as an
+  account; 이체, 입금 and 통장 inside another word are no labels now. **Migration**: none.
+- **Breaking** (observed judgment) - **`USZipCode` needs a ZIP label or a state before the number** («ZIP code 90210», «Boston, MA 02115»). Any five digits were flagged, as in «1 in 10000».
+  **Migration**: none; a field known to hold a ZIP code does not need detection.
+
 ## 0.33.0 - 2026-12-29
 
 ### Fixed
