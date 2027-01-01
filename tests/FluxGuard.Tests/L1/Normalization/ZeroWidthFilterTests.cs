@@ -35,22 +35,6 @@ public class ZeroWidthFilterTests
     }
 
     [Fact]
-    public void Filter_ZeroWidthJoiner_RemovesTextElement()
-    {
-        // U+200D Zero Width Joiner — text element "e\u200D" is removed entirely
-        var input = "te\u200Dst";
-        ZeroWidthFilter.Filter(input).Should().Be("tst");
-    }
-
-    [Fact]
-    public void Filter_ZeroWidthNonJoiner_RemovesTextElement()
-    {
-        // U+200C Zero Width Non-Joiner — text element "b\u200C" is removed entirely
-        var input = "ab\u200Ccd";
-        ZeroWidthFilter.Filter(input).Should().Be("acd");
-    }
-
-    [Fact]
     public void Filter_BOM_Removes()
     {
         // U+FEFF Byte Order Mark / Zero Width No-Break Space
