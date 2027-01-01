@@ -4,7 +4,7 @@ All notable changes to FluxGuard are documented here.
 
 FluxGuard is pre-1.0; minor versions may change behavior. Behavior changes are called out explicitly.
 
-## [Unreleased]
+## 0.34.0 - 2027-01-01
 
 ### Fixed
 - **Breaking** (observed judgment) - **Text from a document is no longer blocked for one everyday phrase.** «If you don't», «no
